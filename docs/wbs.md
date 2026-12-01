@@ -84,6 +84,11 @@ API 는 logcat 으로 본다 — QA 는 debug 빌드라 네트워크 로그가 �
 
 ---
 
+## 남은 일
+merge 한 PR 의 남은 것 · 안 한 것 · 넘긴 것을 `- [ ] <무엇> (PR #<번호> 남은 것)` 으로 옮겨 두는 자리다(`/acx` 4단계). 이어 달리기는 이 줄을 시작하지 않는다. 맡을 때 위 영역에 `CLI-` 번호를 새로 주고 옮긴다.
+
+---
+
 ## 지금 안 하는 것
 - iOS — `src/platform/ios.ts`(capabilities · XCUITest 화면 파서 · `~name` → `-ios predicate` 순위) 하나로 붙인다. appium-mcp `src/locators` 를 가져오면 NOTICE 를 단다. 팜에 iOS 폰이 생긴 뒤
 - `hold/extend` — 탐색 한 번은 30분 안에 끝난다. 크롤이 길어지는 실측이 나오면 붙인다
