@@ -199,6 +199,8 @@ await farmArtifacts('http://farm:4723/wd/hub', sessionId, 'out', { token });   /
 | 팜 토큰 (Bearer) | `--token` | `PLATFORM_APPIUM_TOKEN` |
 | 앱 — apk 경로 또는 URL. 폰에 스토어로 깐 앱은 패키지 이름(`com.shop.app` — 깔지 않고 `appium:appPackage` 로 켠다) | `--app` | `PLATFORM_APP` |
 | 폰 지정 | `--udid` | `PLATFORM_DEVICE_UDID` |
+| `hold` 가 팜 화면에 보일 요청한 사람. 앞뒤 공백을 지우고 40자로 자른다. 줄바꿈 · 보이지 않는 문자가 있으면 안 싣는다 | — | `PLATFORM_APPIUM_REQUESTED_BY` |
+| `hold` 가 팜 화면에 보일 용도. `authoring`(테스트 작성) · `run`(실행)만 싣는다 | — | `PLATFORM_APPIUM_PURPOSE` |
 | 팜 폰 고르기 (`os>=13,model=SM-*`) | `--filter` | — |
 | API 줄 꼴 (모임 둘: method · url) | `--api-pattern` | — |
 | capabilities 더하기 (`open`, 여러 번 · 값이 JSON 이면 JSON · 기본값을 덮는다) | `--cap <키=값>` | — |

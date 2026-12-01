@@ -210,3 +210,9 @@
 - **열기는 `appium:appPackage` 하나** — `appActivity` 는 주지 않는다(UiAutomator2 가 실행 화면을 찾는다). `noReset` 도 없어 켤 때 앱 데이터를 지운다 — apk 를 새로 깔 때처럼 로그아웃 상태로 시작한다. `open` 은 이제 session 답에 없는 값을 보낸 capabilities 전체에서 채운다(앞은 `--cap` 만) — 답에 `appPackage` 가 없어도 `app restart` · `clear` 가 그 꾸러미를 쓴다.
 - **`hold` 는 `--udid` 가 없고 앱(`--app` · `PLATFORM_APP`)이 패키지 이름이면 `GET /api/devices?app=<패키지>`** — 팜이 놓을 때 남기는 앱(처음 등록 때 있던 앱 ∪ 「남길 앱」)이 있는 폰만 걸린다(Devicefarm `docs/guides/test-platform.md` §11 「스토어 앱」 · ADR-057). 그 답에서 `IDLE` 인 첫 폰을 잡는다. 목록이 비면 「팜에 <패키지> 이 깔린 폰이 없다」(사람이 깔고 남길 앱에 넣어야 한다), 있는데 `IDLE` 이 없으면 「<패키지> 이 깔린 빈 폰이 없다」. `&status=idle` 로 묻고 비었을 때 한 번 더 묻던 첫 판은 리뷰에서 바꿨다 — 두 질문 사이에 폰이 풀리면 빈 폰이 있는데도 없다고 했다. `--udid` 를 주면 지금처럼 거르지 않는다. `?app=` 을 모르는 옛 팜은 빈 폰 아무거나 준다. `PLATFORM_APP` 이 거르기에 쓰이는 것은 의도다 — test_platform 작성 에이전트가 자식에 이 환경값만 넘기고 AI 는 `hold` 에 `--app` 을 주지 않는다.
 - 확인 못 한 것: 팜 폰 실측(test_platform APP-F2-07 시험에서) — 팜이 `appium:appPackage` 만 받은 session 을 그대로 넘기는지 · 스토어 앱 첫 화면.
+
+## 2026-12-01 hold 에 요청한 사람 · 용도 싣기 (Devicefarm ADR-065 · v0.17.0)
+- 환경값 `PLATFORM_APPIUM_REQUESTED_BY` → 본문 `requestedBy`, `PLATFORM_APPIUM_PURPOSE` → `purpose`. 이름은 appium-cli · control-cli · Commander 세 세션이 같이 쓰려고 정한 것이라 혼자 바꾸지 않는다. 옵션은 안 만들었다. Commander 가 작성 AI 자식 프로세스에 환경값으로 넘기고 AI 는 `hold` 만 부른다.
+- VISION 은 이상한 값이면 400 으로 사용 시작 자체를 거절한다. 표시 값 때문에 폰을 못 잡으면 안 되니 보내기 전에 걸러 빼고, 뺐다고 알리지도 않는다. 순서는 앞뒤 공백 지우기 → 줄바꿈 · 제어 · 서식 문자(`\p{Cc}\p{Cf}\p{Zl}\p{Zp}`, VISION `holdLabel` 과 같다)가 있으면 빼기 → 40글자(코드 포인트, VISION 도 `[...by].length`)로 자르기. 자른 뒤 끝에 공백이 남아도 VISION 이 지운다.
+- `purpose` 는 `authoring` · `run` 과 똑같을 때만 싣는다(공백도 안 지운다).
+- 잡는 요청은 `POST /api/devices/{serial}/hold` 한 곳이다. 번호 없이 고르는 길도 목록을 본 뒤 같은 주소로 잡는다. appium-cli 는 `acquire` 를 안 쓴다.
