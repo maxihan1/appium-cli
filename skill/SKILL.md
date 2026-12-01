@@ -64,7 +64,7 @@ npx appium-cli -s=probe close                     # 끝나면 반드시 닫는�
 
 ```bash
 npx appium-cli devices                            # 폰과 상태 (IDLE 만 잡을 수 있다)
-npx appium-cli hold --minutes 30                  # 빈 폰 하나를 잡는다 (--udid 로 지정 · 앱이 패키지 이름이면 그 앱이 깔린 폰)
+npx appium-cli hold --minutes 30                  # 빈 폰 하나를 잡는다 (--udid 로 지정 · 앱이 패키지 이름이면 그 앱이 깔린 폰 · 누가 쓰는 중인 폰은 같은 계정이어도 거절)
 npx appium-cli -s=probe open                      # … 위 루프 …
 npx appium-cli -s=probe close
 npx appium-cli release                            # 놓는다 — 팜이 깐 앱 · 앱 데이터를 지운다

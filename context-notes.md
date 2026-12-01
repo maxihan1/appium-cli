@@ -216,3 +216,9 @@
 - VISION 은 이상한 값이면 400 으로 사용 시작 자체를 거절한다. 표시 값 때문에 폰을 못 잡으면 안 되니 보내기 전에 걸러 빼고, 뺐다고 알리지도 않는다. 순서는 앞뒤 공백 지우기 → 줄바꿈 · 제어 · 서식 문자(`\p{Cc}\p{Cf}\p{Zl}\p{Zp}`, VISION `holdLabel` 과 같다)가 있으면 빼기 → 40글자(코드 포인트, VISION 도 `[...by].length`)로 자르기. 자른 뒤 끝에 공백이 남아도 VISION 이 지운다.
 - `purpose` 는 `authoring` · `run` 과 똑같을 때만 싣는다(공백도 안 지운다).
 - 잡는 요청은 `POST /api/devices/{serial}/hold` 한 곳이다. 번호 없이 고르는 길도 목록을 본 뒤 같은 주소로 잡는다. appium-cli 는 `acquire` 를 안 쓴다.
+
+## 2026-12-01 hold 가 늘 exclusive 를 싣는다 (Devicefarm ADR-066 · v0.18.0)
+- test_platform 은 사람이 안 누른 일(정기 실행 · 작성 AI · 디바이스 성능)을 한 계정(`qahub-runner`)으로 한다. VISION 은 같은 계정이 다시 잡으면 지금 잡기를 돌려줘서, 작성 AI 가 `--udid`(또는 `PLATFORM_DEVICE_UDID`)로 정기 실행이 쓰는 폰을 받고 끝에 반납하면 정기 실행이 끊겼다(Commander 재리뷰 2026-12-01 R4).
+- 그래서 `hold` 는 번호를 받든 빈 폰을 고르든 본문에 `exclusive: true` 를 싣는다. 옵션으로 끄지 않는다. 쓰는 사람이 test_platform 하나이고 거기서 정한 것이 "늘 보낸다" 다.
+- 내가 이미 잡은 폰을 다시 `hold` 해도 거절된다(VISION 이 같은 계정의 어느 일인지 모른다). test_platform 지침은 `.appium-cli/held` 가 살아 있으면 다시 잡지 않고, 폰 명령이 "잡고 있지 않다" 로 거절될 때만 다시 잡는다. 그때는 이미 풀려 있어 exclusive 로도 잡힌다.
+- VISION 은 모르는 본문 값을 버리므로 VISION 을 배포하기 전에 내놓아도 지금과 같다.
