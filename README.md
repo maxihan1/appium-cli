@@ -16,7 +16,7 @@ Node 22 이상. 런타임 의존성은 없다(설치할 때 `prepare` 가 TypeSc
 
 ```bash
 npx appium-cli devices                         # 디바이스 팜이면: 폰과 상태
-npx appium-cli hold --minutes 30               # 폰을 잡는다 (앱이 패키지 이름이면 그 앱이 깔린 빈 폰)
+npx appium-cli hold --minutes 30               # 폰을 잡는다 (앱이 패키지 이름이면 그 앱이 깔린 빈 폰 · 누가 쓰는 중인 폰은 같은 계정이어도 거절)
 npx appium-cli -s=probe open                   # 앱을 띄우고 첫 화면을 찍는다
 npx appium-cli -s=probe find --regex "/log ?in/i"
 npx appium-cli -s=probe tap e19                # Ran: await driver.$('~menu item log in').click()

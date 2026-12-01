@@ -426,8 +426,11 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
     // 화면에 보일 요청한 사람 · 용도 (Devicefarm ADR-065). VISION 이 400 으로 사용 시작을 거절할 값은 빼고 보낸다
     const 요청자 = (env.PLATFORM_APPIUM_REQUESTED_BY ?? '').trim();
     const 용도 = env.PLATFORM_APPIUM_PURPOSE;
+    // 같은 계정(test_platform 러너)이 다른 일로 쓰는 폰도 내주지 말라는 값이다. 받아서 반납하면 그 일의 테스트가 끊긴다 (Devicefarm ADR-066).
+    // 내가 이미 잡은 폰을 다시 잡아도 거절된다. 잡은 폰(.appium-cli/held)이 살아 있으면 hold 를 다시 부르지 않는다
     const 본문 = {
       minutes: 분,
+      exclusive: true,
       ...(요청자 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(요청자) ? { requestedBy: [...요청자].slice(0, 40).join('') } : {}),
       ...(용도 === 'authoring' || 용도 === 'run' ? { purpose: 용도 } : {}),
     };

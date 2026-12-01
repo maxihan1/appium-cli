@@ -1,6 +1,6 @@
 // CLI 명령이 Appium 에 보내는 요청 순서 · 출력 · session 파일을 본다. 네트워크는 fetch 가짜로 막는다
 
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -722,7 +722,7 @@ describe('디바이스 팜', () => {
       'POST http://farm:4723/api/devices/R3/hold',
       'DELETE http://farm:4723/api/devices/R3/hold',
     ]);
-    expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string)).toEqual({ minutes: 30 });
+    expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string)).toEqual({ minutes: 30, exclusive: true });
     expect(existsSync('.appium-cli/held')).toBe(false);
   });
 
@@ -769,15 +769,28 @@ describe('디바이스 팜', () => {
     expect(existsSync('.appium-cli/held')).toBe(false);
   });
 
+  // 같은 계정(test_platform 러너)의 다른 일이 쓰는 폰을 받아 반납 때 끊지 않게 늘 싣는다 (Devicefarm ADR-066)
+  it('hold 는 번호를 줘도 · 빈 폰을 골라도 exclusive 를 실어, 같은 계정이 쓰는 폰이면 VISION 의 거절을 그대로 낸다', async () => {
+    await run(['hold', '--udid', 'ZZ'], env);
+    await run(['hold'], env);
+    const 본문들 = (fetchMock.mock.calls as [string, RequestInit][]).filter(([u, i]) => i.method === 'POST' && u.endsWith('/hold')).map(([, i]) => JSON.parse(i.body as string));
+    expect(본문들).toEqual([{ minutes: 30, exclusive: true }, { minutes: 30, exclusive: true }]);
+
+    rmSync('.appium-cli/held', { force: true });
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ value: { refused: '이미 사용 중입니다(사용 계정 qahub-runner). exclusive 사용 시작은 같은 계정이 사용 중인 디바이스도 내주지 않습니다' } }), { status: 409 }));
+    await expect(run(['hold', '--udid', 'ZZ'], env)).rejects.toThrow('HTTP 409 로 답했다: 이미 사용 중입니다(사용 계정 qahub-runner)');
+    expect(existsSync('.appium-cli/held')).toBe(false);
+  });
+
   // VISION 이 400 으로 사용 시작을 거절하는 값은 빼고 보낸다 (Devicefarm ADR-065)
   it.each([
-    ['환경값 없음', {}, { minutes: 30 }],
-    ['둘 다 있음 · 앞뒤 공백', { PLATFORM_APPIUM_REQUESTED_BY: '  김민지 ', PLATFORM_APPIUM_PURPOSE: 'authoring' }, { minutes: 30, requestedBy: '김민지', purpose: 'authoring' }],
-    ['41자는 40자로', { PLATFORM_APPIUM_REQUESTED_BY: '가'.repeat(40) + '나', PLATFORM_APPIUM_PURPOSE: 'run' }, { minutes: 30, requestedBy: '가'.repeat(40), purpose: 'run' }],
-    ['줄바꿈이 있으면 이름만 뺀다', { PLATFORM_APPIUM_REQUESTED_BY: '김\n민지', PLATFORM_APPIUM_PURPOSE: 'run' }, { minutes: 30, purpose: 'run' }],
-    ['보이지 않는 문자도 뺀다', { PLATFORM_APPIUM_REQUESTED_BY: '김​민지' }, { minutes: 30 }],
-    ['공백뿐이면 뺀다', { PLATFORM_APPIUM_REQUESTED_BY: '   ' }, { minutes: 30 }],
-    ['모르는 purpose 는 뺀다', { PLATFORM_APPIUM_REQUESTED_BY: '김민지', PLATFORM_APPIUM_PURPOSE: 'debug' }, { minutes: 30, requestedBy: '김민지' }],
+    ['환경값 없음', {}, { minutes: 30, exclusive: true }],
+    ['둘 다 있음 · 앞뒤 공백', { PLATFORM_APPIUM_REQUESTED_BY: '  김민지 ', PLATFORM_APPIUM_PURPOSE: 'authoring' }, { minutes: 30, exclusive: true, requestedBy: '김민지', purpose: 'authoring' }],
+    ['41자는 40자로', { PLATFORM_APPIUM_REQUESTED_BY: '가'.repeat(40) + '나', PLATFORM_APPIUM_PURPOSE: 'run' }, { minutes: 30, exclusive: true, requestedBy: '가'.repeat(40), purpose: 'run' }],
+    ['줄바꿈이 있으면 이름만 뺀다', { PLATFORM_APPIUM_REQUESTED_BY: '김\n민지', PLATFORM_APPIUM_PURPOSE: 'run' }, { minutes: 30, exclusive: true, purpose: 'run' }],
+    ['보이지 않는 문자도 뺀다', { PLATFORM_APPIUM_REQUESTED_BY: '김​민지' }, { minutes: 30, exclusive: true }],
+    ['공백뿐이면 뺀다', { PLATFORM_APPIUM_REQUESTED_BY: '   ' }, { minutes: 30, exclusive: true }],
+    ['모르는 purpose 는 뺀다', { PLATFORM_APPIUM_REQUESTED_BY: '김민지', PLATFORM_APPIUM_PURPOSE: 'debug' }, { minutes: 30, exclusive: true, requestedBy: '김민지' }],
   ])('hold 본문에 요청한 사람 · 용도 — %s', async (_, 더, 본문) => {
     await run(['hold', '--udid', 'ZZ'], { ...env, ...더 });
 
