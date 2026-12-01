@@ -769,6 +769,21 @@ describe('디바이스 팜', () => {
     expect(existsSync('.appium-cli/held')).toBe(false);
   });
 
+  // VISION 이 400 으로 사용 시작을 거절하는 값은 빼고 보낸다 (Devicefarm ADR-065)
+  it.each([
+    ['환경값 없음', {}, { minutes: 30 }],
+    ['둘 다 있음 · 앞뒤 공백', { PLATFORM_APPIUM_REQUESTED_BY: '  김민지 ', PLATFORM_APPIUM_PURPOSE: 'authoring' }, { minutes: 30, requestedBy: '김민지', purpose: 'authoring' }],
+    ['41자는 40자로', { PLATFORM_APPIUM_REQUESTED_BY: '가'.repeat(40) + '나', PLATFORM_APPIUM_PURPOSE: 'run' }, { minutes: 30, requestedBy: '가'.repeat(40), purpose: 'run' }],
+    ['줄바꿈이 있으면 이름만 뺀다', { PLATFORM_APPIUM_REQUESTED_BY: '김\n민지', PLATFORM_APPIUM_PURPOSE: 'run' }, { minutes: 30, purpose: 'run' }],
+    ['보이지 않는 문자도 뺀다', { PLATFORM_APPIUM_REQUESTED_BY: '김​민지' }, { minutes: 30 }],
+    ['공백뿐이면 뺀다', { PLATFORM_APPIUM_REQUESTED_BY: '   ' }, { minutes: 30 }],
+    ['모르는 purpose 는 뺀다', { PLATFORM_APPIUM_REQUESTED_BY: '김민지', PLATFORM_APPIUM_PURPOSE: 'debug' }, { minutes: 30, requestedBy: '김민지' }],
+  ])('hold 본문에 요청한 사람 · 용도 — %s', async (_, 더, 본문) => {
+    await run(['hold', '--udid', 'ZZ'], { ...env, ...더 });
+
+    expect(JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string)).toEqual(본문);
+  });
+
   it('잡는 시간은 30 · 60 · 120 분만 받는다', async () => {
     await expect(run(['hold', '--minutes', '45'], env)).rejects.toThrow('30 · 60 · 120');
     expect(fetchMock).not.toHaveBeenCalled();

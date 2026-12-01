@@ -423,7 +423,15 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
         if (!serial) throw new Error(`${꾸러미} 이 깔린 빈 폰이 없다 — devices 로 상태를 본다`);
       }
     }
-    const v = (await 부른다(팜, 'POST', `/api/devices/${encodeURIComponent(serial)}/hold`, { minutes: 분 })) as { held?: { until?: number } } | null;
+    // 화면에 보일 요청한 사람 · 용도 (Devicefarm ADR-065). VISION 이 400 으로 사용 시작을 거절할 값은 빼고 보낸다
+    const 요청자 = (env.PLATFORM_APPIUM_REQUESTED_BY ?? '').trim();
+    const 용도 = env.PLATFORM_APPIUM_PURPOSE;
+    const 본문 = {
+      minutes: 분,
+      ...(요청자 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(요청자) ? { requestedBy: [...요청자].slice(0, 40).join('') } : {}),
+      ...(용도 === 'authoring' || 용도 === 'run' ? { purpose: 용도 } : {}),
+    };
+    const v = (await 부른다(팜, 'POST', `/api/devices/${encodeURIComponent(serial)}/hold`, 본문)) as { held?: { until?: number } } | null;
     await writeFile(잡은폰, serial);
     const 끝 = v?.held?.until === undefined ? '' : ` — ${new Date(v.held.until).toTimeString().slice(0, 5)} 까지`;
     return `폰 ${serial} 잡음${끝}. 다 쓰면 close 뒤 release`;
