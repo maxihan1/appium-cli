@@ -970,6 +970,32 @@ describe('화면을가린다', () => {
     expect(화면을가린다(parseSource(서랍XML(true)), '.MainActivity')).toMatchObject({ key: 'app:.MainActivity/menu item about', name: 'About' }); // catalog 는 가운데가 컨테이너 위다
   });
 
+  // MTA(Mastodon) 형태 — 모든 화면이 appkit 의 fragment_wrap 한 틀에 끼워져 id 만으로는 화면 키 138줄 중 70줄이 한 키였다(test_platform LEFT-F1-04)
+  const 틀XML = (제목: string, 줄들: string[]): string => `<hierarchy width="1080" height="2400">
+  <android.widget.FrameLayout resource-id="android:id/content" clickable="false" bounds="[0,0][1080,2400]">
+    <android.widget.FrameLayout resource-id="org.joinmastodon.android:id/fragment_wrap" clickable="false" bounds="[0,0][1080,2400]">
+      <android.widget.LinearLayout clickable="false" bounds="[0,0][1080,2400]">
+        <android.widget.Toolbar resource-id="org.joinmastodon.android:id/toolbar" clickable="false" bounds="[0,0][1080,150]">
+          <android.widget.ImageButton content-desc="뒤로" clickable="true" bounds="[0,0][150,150]" />
+          <android.widget.TextView text="${제목}" clickable="false" bounds="[180,40][600,110]" />
+        </android.widget.Toolbar>
+        <androidx.recyclerview.widget.RecyclerView resource-id="org.joinmastodon.android:id/list" clickable="false" scrollable="true" bounds="[0,150][1080,2400]">
+          ${줄들.map((t, i) => `<android.widget.TextView text="${t}" clickable="true" bounds="[0,${200 + i * 100}][1080,${280 + i * 100}]" />`).join('')}
+        </androidx.recyclerview.widget.RecyclerView>
+      </android.widget.LinearLayout>
+    </android.widget.FrameLayout>
+  </android.widget.FrameLayout>
+</hierarchy>`;
+
+  it('id 컨테이너 안에 툴바 제목이 있으면 키에 붙인다 — 한 틀에 끼운 화면끼리 키가 뭉치지 않는다', () => {
+    const 키 = (제목: string, 줄들: string[]): string => 화면을가린다(parseSource(틀XML(제목, 줄들)), '.MainActivity').key;
+
+    expect(키('필터', ['광고'])).toBe('app:.MainActivity/org.joinmastodon.android:id/fragment_wrap/필터');
+    expect(키('설정', ['알림'])).not.toBe(키('필터', ['광고']));
+    expect(키('필터', ['스팸', '욕설'])).toBe(키('필터', ['광고']));
+    expect(키('팔로워 12', [])).toBe(키('팔로워 3', []));
+  });
+
   it('이름 없는 버튼은 자손의 첫 desc · 글자로 부르고, 같은 이름은 앞 것만 누른다', () => {
     expect(후보들(parseSource(서랍XML(false))).map((x) => x.이름)).toEqual(['open menu', 'store item text']);
   });

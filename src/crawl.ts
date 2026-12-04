@@ -45,7 +45,7 @@ const 목록 = (h: 화면): 요소 | undefined => 가장큰(Object.values(h.refs
 /**
  * 본문 컨테이너 — 누르지 못하는 요소 가운데 desc 가 있는 가장 큰 것, 없으면 앱 resource-id(`android:id/…` 는 모든 앱에 있어 뺀다)가 있는 가장 큰 것.
  * 같은 넓이면 앞(바깥) 것. MDA 는 `desc="login screen"` 꼴이다(2026-10-20 실측)
- * ponytail: fragment 앱은 가장 큰 id 가 화면마다 같은 `nav_host` 일 수 있다 — 한 activity 의 화면이 한 키로 뭉치면 F5-05 실측 뒤 id 를 좁힌다
+ * fragment 앱은 가장 큰 id 가 화면마다 같은 틀(MTA `fragment_wrap`)이라 화면을가린다가 툴바 제목을 덧붙인다
  */
 function 컨테이너(els: 요소[]): 요소 | undefined {
   const 판 = els.filter((e) => !e.누름);
@@ -82,8 +82,20 @@ export function 화면을가린다(h: 화면, activity: string): 화면정보 {
   const 덮개표 = 덮개.find((e) => e.누름 && (e.desc !== '' || e.id !== ''));
   const 볼것 = 덮개표 === undefined ? els.filter((e) => 품음(밖, 상자(e.bounds))) : 덮개;
   const name = 볼것.find((e) => e.cls === 'TextView' && e.text !== '')?.text ?? '';
-  const 이름표 = 덮개표 !== undefined ? 덮개표.desc || 덮개표.id : 틀 === undefined ? structFp : 틀.desc || 틀.id;
+  const 이름표 = 덮개표 !== undefined ? 덮개표.desc || 덮개표.id : 틀 === undefined ? structFp : 틀.desc || 툴바붙임(틀.id, els, 안쪽);
   return { key: `app:${activity}/${이름표}`, name, structFp };
+}
+
+/**
+ * id 컨테이너 안 툴바 제목을 `/<제목>` 으로 붙인다. MTA 는 모든 화면을 appkit `fragment_wrap` 한 틀에 끼워 화면 키 138줄 중 70줄이 한 키였다(test_platform LEFT-F1-04).
+ * 툴바가 여럿이면 마지막(위에 그려진 것). 숫자는 0 으로 바꿔 "팔로워 12" 같은 제목이 데이터마다 새 키가 되지 않게 한다(구조 지문과 같다).
+ * desc 컨테이너는 이미 화면마다 이름이 달라 그대로 둔다 — MDA · DMA 키가 안 바뀐다
+ * ponytail: 제목이 사용자 이름 · 해시태그처럼 데이터인 화면은 그 값마다 키가 갈린다 — 그런 화면이 크롤 상한을 먹으면 제목 대신 툴바 밖 id 로 좁힌다
+ */
+function 툴바붙임(id: string, els: readonly 요소[], 안쪽: readonly 요소[]): string {
+  const 툴바 = 안쪽.filter((e) => e.cls.endsWith('Toolbar') || e.id.endsWith(':id/toolbar')).at(-1);
+  const 제목 = 툴바 === undefined ? undefined : 자손(els, els.indexOf(툴바)).find((e) => e.cls === 'TextView' && e.text !== '')?.text;
+  return 제목 === undefined ? id : `${id}/${제목.replace(/\d+/g, '0')}`;
 }
 
 export interface 후보 {
