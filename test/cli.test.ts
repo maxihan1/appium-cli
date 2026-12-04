@@ -802,9 +802,13 @@ describe('디바이스 팜', () => {
     expect(JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string)).toEqual({ ...본문, ticket: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/) });
   });
 
-  it('release 는 잡은 기록이 없는 환경값 번호를 놓지 않는다 · --udid 로 직접 주면 번호표 없이 보내고 잡아 둔 기록은 남긴다', async () => {
+  it('release 는 환경값 번호가 아니라 잡은 기록의 폰을 놓는다 · --udid 로 직접 주면 번호표 없이 보내고 잡아 둔 기록은 남긴다', async () => {
     await expect(run(['release'], { ...env, PLATFORM_DEVICE_UDID: 'ZZ' })).rejects.toThrow('ZZ 을 잡은 기록이 없어 놓지 않는다');
     expect(fetchMock).not.toHaveBeenCalled();
+
+    await run(['hold', '--udid', 'R1'], env);
+    expect(await run(['release'], { ...env, PLATFORM_DEVICE_UDID: 'ZZ' })).toBe('폰 R1 놓음 — 팜이 깐 앱 · 앱 데이터를 정리한다');
+    fetchMock.mockClear();
 
     await run(['hold', '--udid', 'R3'], env);
     await run(['release', '--udid', 'ZZ'], env);
@@ -814,10 +818,19 @@ describe('디바이스 팜', () => {
     expect(existsSync('.appium-cli/ticket')).toBe(true);
   });
 
+  it('잡은 기록의 번호표로 보낸 반납을 VISION 이 409 로 거절하면 풀린 기록을 지운다', async () => {
+    await run(['hold', '--udid', 'R3'], env);
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ refused: '번호표가 다릅니다. 이 사용을 시작한 요청의 번호표로만 반납 · 연장합니다' }), { status: 409 }));
+
+    await expect(run(['release'], env)).rejects.toThrow('번호표가 다릅니다. 이 사용을 시작한 요청의 번호표로만 반납 · 연장합니다. 할당이 이미 풀려 잡은 기록을 지웠다');
+    expect(existsSync('.appium-cli/held')).toBe(false);
+    expect(existsSync('.appium-cli/ticket')).toBe(false);
+  });
+
   it('0.19.0 전에 잡아 번호표 파일이 없는 기록은 번호표 없이 놓는다', async () => {
     mkdirSync('.appium-cli', { recursive: true });
     writeFileSync('.appium-cli/held', 'R3');
-    await run(['release'], { ...env, PLATFORM_DEVICE_UDID: 'R3' });
+    await run(['release'], env);
 
     expect((fetchMock.mock.calls[0] as [string, RequestInit])[1].body).toBeUndefined();
     expect(existsSync('.appium-cli/held')).toBe(false);
