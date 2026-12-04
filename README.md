@@ -179,6 +179,8 @@ back 이 다른 화면(서랍 항목 → 바탕 화면)으로 가면 다음 화�
 
 케이스 ↔ 화면을 잇는 재료다 — 앱 화면 파일(page object)에 화면 주소 값으로 지금 화면 키를 적는다. 키는 crawl 이 남기는 것과 같은 규칙이다.
 
+이름표는 본문 컨테이너의 desc → resource-id 이고, resource-id 컨테이너 안에 툴바가 있으면 그 제목을 `/<제목>` 으로 붙인다(숫자는 0). 모든 화면을 한 틀에 끼우는 fragment 앱(Mastodon `fragment_wrap`)이 화면마다 다른 키를 받는다. v0.20 부터다.
+
 ```bash
 npx appium-cli -s=probe screen                 # app:.Main/login screen · Login   (이름이 없으면 키만)
 ```
