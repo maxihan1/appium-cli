@@ -1,5 +1,6 @@
 // 앱용 playwright-cli. 명령 하나를 Appium 요청으로 바꾸고, session 상태는 .appium-cli/<이름>.json 에 둔다
 
+import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, parse, resolve, sep } from 'node:path';
@@ -396,6 +397,9 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
   // 잡기 주소는 Appium 주소에서 /wd/hub 를 뗀 곳에 있다 (Devicefarm docs/guides/test-platform.md §4)
   const 팜 = { ...c, base: c.base.replace(/\/wd\/hub$/, '') };
   const 잡은폰 = join(폴더, 'held');
+  // 번호표 — 사용 시작마다 새로 만들어 싣고, release 가 같은 값을 보내야 VISION 이 반납을 받는다 (Devicefarm ADR-068).
+  // test_platform 이 held-<글자> 파일을 추가 할당 기록으로 읽어서 held- 로 시작하지 않는 이름을 쓴다
+  const 번호표파일 = join(폴더, 'ticket');
   if (명령 === 'devices') {
     const v = (await 부른다(팜, 'GET', '/api/devices')) as { devices?: 폰[] } | null;
     const 폰들 = v?.devices ?? [];
@@ -428,22 +432,31 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
     const 용도 = env.PLATFORM_APPIUM_PURPOSE;
     // 같은 계정(test_platform 러너)이 다른 일로 쓰는 폰도 내주지 말라는 값이다. 받아서 반납하면 그 일의 테스트가 끊긴다 (Devicefarm ADR-066).
     // 내가 이미 잡은 폰을 다시 잡아도 거절된다. 잡은 폰(.appium-cli/held)이 살아 있으면 hold 를 다시 부르지 않는다
+    const 번호표 = randomUUID();
     const 본문 = {
       minutes: 분,
       exclusive: true,
+      ticket: 번호표,
       ...(요청자 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(요청자) ? { requestedBy: [...요청자].slice(0, 40).join('') } : {}),
       ...(용도 === 'authoring' || 용도 === 'run' ? { purpose: 용도 } : {}),
     };
     const v = (await 부른다(팜, 'POST', `/api/devices/${encodeURIComponent(serial)}/hold`, 본문)) as { held?: { until?: number } } | null;
-    await writeFile(잡은폰, serial);
+    await Promise.all([writeFile(잡은폰, serial), writeFile(번호표파일, 번호표)]);
     const 끝 = v?.held?.until === undefined ? '' : ` — ${new Date(v.held.until).toTimeString().slice(0, 5)} 까지`;
     return `폰 ${serial} 잡음${끝}. 다 쓰면 close 뒤 release`;
   }
   if (명령 === 'release') {
-    const serial = values.udid ?? env.PLATFORM_DEVICE_UDID ?? (await readFile(잡은폰, 'utf8').catch(() => '')).trim();
+    const 기록 = (await readFile(잡은폰, 'utf8').catch(() => '')).trim();
+    const serial = values.udid ?? env.PLATFORM_DEVICE_UDID ?? 기록;
     if (!serial) throw new Error('놓을 폰을 모른다 — --udid 로 준다');
-    await 부른다(팜, 'DELETE', `/api/devices/${encodeURIComponent(serial)}/hold`);
-    await rm(잡은폰, { force: true });
+    const 내것 = 기록 === serial;
+    // 환경값 번호는 이 실행이 잡은 폰이라는 보증이 없다. 같은 계정(test_platform 러너)의 다른 일이 쓰는 폰을 반납하면 그 일이 끊긴다
+    if (!내것 && values.udid === undefined) throw new Error(`${serial} 을 잡은 기록이 없어 놓지 않는다 — 같은 계정의 다른 실행이 쓰는 폰일 수 있다. 직접 잡은 폰이 맞으면 --udid ${serial} 로 놓는다`);
+    // 기록이 있으면 잡을 때 실은 번호표를 보낸다. 0.19.0 전에 잡은 기록은 번호표 파일이 없어 빼고 보낸다(VISION 도 번호표 없는 사용이다)
+    const 번호표 = 내것 ? (await readFile(번호표파일, 'utf8').catch(() => '')).trim() : '';
+    await 부른다(팜, 'DELETE', `/api/devices/${encodeURIComponent(serial)}/hold`, 번호표 ? { ticket: 번호표 } : undefined);
+    // 다른 폰을 --udid 로 놓았으면 잡아 둔 기록은 그대로 둔다
+    if (내것) await Promise.all([rm(잡은폰, { force: true }), rm(번호표파일, { force: true })]);
     return `폰 ${serial} 놓음 — 팜이 깐 앱 · 앱 데이터를 정리한다`;
   }
 

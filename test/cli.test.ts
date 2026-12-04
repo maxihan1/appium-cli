@@ -1,6 +1,6 @@
 // CLI 명령이 Appium 에 보내는 요청 순서 · 출력 · session 파일을 본다. 네트워크는 fetch 가짜로 막는다
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -722,8 +722,12 @@ describe('디바이스 팜', () => {
       'POST http://farm:4723/api/devices/R3/hold',
       'DELETE http://farm:4723/api/devices/R3/hold',
     ]);
-    expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string)).toEqual({ minutes: 30, exclusive: true });
+    const 사용본문 = JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string) as { ticket: string };
+    expect(사용본문).toEqual({ minutes: 30, exclusive: true, ticket: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/) });
+    // 반납은 사용을 시작할 때 실은 번호표로만 VISION 이 받는다 (Devicefarm ADR-068)
+    expect(JSON.parse((fetchMock.mock.calls[2] as [string, RequestInit])[1].body as string)).toEqual({ ticket: 사용본문.ticket });
     expect(existsSync('.appium-cli/held')).toBe(false);
+    expect(existsSync('.appium-cli/ticket')).toBe(false);
   });
 
   it('앱이 패키지 이름이면 그 앱이 깔린 빈 폰을 고른다 — --app 이 환경값보다 앞선다', async () => {
@@ -774,7 +778,8 @@ describe('디바이스 팜', () => {
     await run(['hold', '--udid', 'ZZ'], env);
     await run(['hold'], env);
     const 본문들 = (fetchMock.mock.calls as [string, RequestInit][]).filter(([u, i]) => i.method === 'POST' && u.endsWith('/hold')).map(([, i]) => JSON.parse(i.body as string));
-    expect(본문들).toEqual([{ minutes: 30, exclusive: true }, { minutes: 30, exclusive: true }]);
+    expect(본문들).toEqual([{ minutes: 30, exclusive: true, ticket: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/) }, { minutes: 30, exclusive: true, ticket: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/) }]);
+    expect(본문들[0].ticket).not.toBe(본문들[1].ticket);
 
     rmSync('.appium-cli/held', { force: true });
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ value: { refused: '이미 사용 중입니다(사용 계정 qahub-runner). exclusive 사용 시작은 같은 계정이 사용 중인 디바이스도 내주지 않습니다' } }), { status: 409 }));
@@ -794,7 +799,28 @@ describe('디바이스 팜', () => {
   ])('hold 본문에 요청한 사람 · 용도 — %s', async (_, 더, 본문) => {
     await run(['hold', '--udid', 'ZZ'], { ...env, ...더 });
 
-    expect(JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string)).toEqual(본문);
+    expect(JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string)).toEqual({ ...본문, ticket: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/) });
+  });
+
+  it('release 는 잡은 기록이 없는 환경값 번호를 놓지 않는다 · --udid 로 직접 주면 번호표 없이 보내고 잡아 둔 기록은 남긴다', async () => {
+    await expect(run(['release'], { ...env, PLATFORM_DEVICE_UDID: 'ZZ' })).rejects.toThrow('ZZ 을 잡은 기록이 없어 놓지 않는다');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await run(['hold', '--udid', 'R3'], env);
+    await run(['release', '--udid', 'ZZ'], env);
+    const 반납 = (fetchMock.mock.calls as [string, RequestInit][]).find(([u, i]) => i.method === 'DELETE' && u.endsWith('/ZZ/hold'))!;
+    expect(반납[1].body).toBeUndefined();
+    expect(readFileSync('.appium-cli/held', 'utf8')).toBe('R3');
+    expect(existsSync('.appium-cli/ticket')).toBe(true);
+  });
+
+  it('0.19.0 전에 잡아 번호표 파일이 없는 기록은 번호표 없이 놓는다', async () => {
+    mkdirSync('.appium-cli', { recursive: true });
+    writeFileSync('.appium-cli/held', 'R3');
+    await run(['release'], { ...env, PLATFORM_DEVICE_UDID: 'R3' });
+
+    expect((fetchMock.mock.calls[0] as [string, RequestInit])[1].body).toBeUndefined();
+    expect(existsSync('.appium-cli/held')).toBe(false);
   });
 
   it('잡는 시간은 30 · 60 · 120 분만 받는다', async () => {
