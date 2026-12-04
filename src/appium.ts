@@ -44,7 +44,7 @@ export async function 부른다(c: 연결, method: string, path: string, body?: 
     const v = (몸 ?? {}) as { error?: string; message?: string; refused?: string };
     const 까닭 = v.message ?? v.refused ?? '';
     const 힌트 = v.error === 'invalid session id' ? ' — session 이 끝났다. open 부터 다시 한다' : '';
-    throw new Error(`Appium 이 HTTP ${res.status} 로 답했다${까닭 === '' ? '' : `: ${까닭}`}${힌트}`);
+    throw Object.assign(new Error(`Appium 이 HTTP ${res.status} 로 답했다${까닭 === '' ? '' : `: ${까닭}`}${힌트}`), { status: res.status });
   }
   return 몸;
 }

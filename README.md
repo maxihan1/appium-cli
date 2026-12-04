@@ -69,6 +69,9 @@ npx appium-cli -s=probe close
 npx appium-cli release                         # 놓는다 — 팜이 깐 앱 · 앱 데이터를 지운다
 ```
 
+`hold` 는 사용 시작마다 번호표(UUID)를 새로 만들어 본문 `ticket` 으로 싣고 `.appium-cli/ticket` 에 둔다. `release` 는 그 번호표를 실어 보내고, VISION 은 번호표가 같을 때만 반납을 받는다(Devicefarm ADR-068). 할당 시간이 지나 같은 계정의 다른 일이 그 폰을 잡았으면 VISION 이 409 로 거절해 그 일이 끊기지 않는다.
+`release` 는 잡은 기록(`.appium-cli/held`)의 폰을 놓고 `PLATFORM_DEVICE_UDID` 는 보지 않는다(같은 계정의 다른 일이 쓰는 폰일 수 있다). VISION 이 409 로 거절하면 할당이 이미 풀린 것이라 잡은 기록을 지운다. `--udid` 는 번호표 없이 보내서 번호표 없는 사용(0.19.0 전 · 원격 화면)만 놓이고, 다른 폴더에서 `hold` 한 폰은 409 다.
+
 `tap` · `long-press` · `double-tap` 은 누른 뒤 기다리는 동안 Toast · 스낵바(`…/snackbar_text`)가 보이면 출력 끝에 `Toast: 「글」` 줄을 덧붙인다. 한 번에 놓치면 `toast` 로 다시 본다. `wait` 의 선택자는 `~desc` · `id=…` · `android=…` 를 받는다(ref 는 화면마다 바뀐다) — 꾸러미 없는 `id=login_id` 도 맞춘다. `android=` 는 화면 글로 못 맞춰 폰에 물어 본다. 화면 줄의 `선택됨`(고른 탭) · `포커스`(입력을 받는 칸)는 화면 지문 · 화면 키에는 안 들어간다 — v0.6 과 같은 키가 나온다.
 
 화면 한 줄이 요소 하나다. ref 는 마지막 화면에서만 유효하고, 액션마다 화면이 가라앉은 뒤 새로 찍힌다.
