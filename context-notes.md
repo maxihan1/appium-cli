@@ -238,3 +238,12 @@
 - 0.19.0 전에 잡아 `ticket` 파일이 없는 기록은 번호표 없이 보낸다. VISION 쪽도 번호표 없는 사용이라 그대로 반납된다.
 - control-cli 0.25.0 도 같은 방식이다. control-cli 는 사용 시작 409 에 종료 코드 3 을 따로 주지만 appium-cli 를 부르는 test_platform 자리는 거절 이유로 다음 폰을 고르지 않아 넣지 않았다.
 
+
+## 2026-12-05 로그인 스크립트에 app launch — 앱 밖으로 로그인하는 앱의 로그인 입구 (v0.21.0)
+- 계기. Commander MDA 작성 #16147(Mastodon Android 디버그 빌드)이 로그아웃 판만 돌았다. 로그인 [다음]이 Chrome OAuth 로 넘어가 스크립트로 로그인할 수 없고, 크롤 session 을 `QaLoginActivity` intent 로 열면 `app clear` 도 같은 intent 로 다시 띄워 로그아웃 판까지 로그인 상태가 된다.
+- 처음에는 crawl 옵션(`--login-entry <json 파일>`)으로 만들려 했다. 앱작성 세션이 바꿔 달라고 했다. Commander 명세(작성.md §3.6 앱 탐색 결정 1 · 2 · 10)가 크롤 명령 형태를 `--login <스크립트>` 로 정해 두어, 스크립트 명령으로 하면 Commander 는 지침만 바꾸면 된다. 다시 로그인도 같은 스크립트를 다시 돌리니 그대로 된다.
+- 명령은 `app launch <activity> -- <intent 인자>`. 앱 관련 명령이 `app` 아래(restart · clear · front)라 그 아래 두었다. `--es` 같은 깃발은 parseArgs 가 모르는 옵션으로 거절해서 `phone location -- -33.86` 처럼 `--` 뒤에 둔다. 스크립트에서 `app` 은 `launch` 만 받는다(restart · clear 는 판 흐름을 흔든다).
+- 앱을 비우지 않고 띄우기만 한다. crawl 로그인 순서는 clearApp → 기본(open 의 intent) 띄우기 → 스크립트이고, 스크립트의 `app launch` 가 그 위에 입구를 띄운다.
+- crawl 이 스크립트 줄을 돌릴 때 `--url` · `--token` 을 줄 뒤에 붙이던 것을 앞으로 옮겼다. 뒤에 붙으면 `--` 뒤라 intent 인자로 읽힌다.
+- 가리기. extras 값(키는 남긴다)을 `***` 로 바꾼다. `Ran:` 줄은 가린 값으로 만들고, Appium 오류 글은 값을 긴 것부터 바꾼다(am 명령 줄이 오류에 실릴 수 있다). 인자 검사 오류는 값을 아예 싣지 않는다. crawl 결과(index.json 예외)는 launch 가 던진 가린 오류를 그대로 받는다. 어느 키가 비밀인지 고르지 않고 값을 다 가린다(server 주소도).
+- 남는 것. 토큰은 스크립트 파일에 그대로 있다(파일을 만드는 test_platform 이 관리). Appium 서버 로그에는 am 명령이 남을 수 있다. 폰 실측은 안 했다.

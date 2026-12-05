@@ -1117,8 +1117,33 @@ describe('app · record', () => {
     await 인텐트로연다('--activity-clear-top --es server http://host:3002');
 
     await expect(run(['-s=probe', 'app', 'clear'], env)).rejects.toThrow('「--activity-clear-top --es server http://host:3002」 를 mobile: startActivity extras 로 못 옮긴다');
-    await expect(run(['-s=probe', 'app', 'stop'], env)).rejects.toThrow('app 은 restart · clear · front 다');
+    await expect(run(['-s=probe', 'app', 'stop'], env)).rejects.toThrow('app 은 restart · clear · front · launch 다');
     expect(실행들()).toEqual([]);
+  });
+
+  it('app launch 는 앱을 비우지 않고 그 activity 를 -- 뒤 intent 인자로 띄우고, Ran 줄에서 extras 값을 가린다', async () => {
+    const out = await run(['-s=probe', 'app', 'launch', '.QaLoginActivity', '--', '--es', 'server', 'https://m.example', '--es', 'token', 'tok-SECRET', '--esn', 'none'], env);
+
+    const extras = [['s', 'server', 'https://m.example'], ['s', 'token', 'tok-SECRET'], ['sn', 'none']];
+    expect(실행들()).toEqual([{ script: 'mobile: startActivity', args: [{ component: 'com.shop/.QaLoginActivity', extras }] }]);
+    expect(out.split('\n')[0]).toBe(
+      `Ran: await driver.execute('mobile: startActivity', ${JSON.stringify({ component: 'com.shop/.QaLoginActivity', extras: [['s', 'server', '***'], ['s', 'token', '***'], ['sn', 'none']] })})`,
+    );
+    expect(out).not.toContain('tok-SECRET');
+    expect(out).toMatch(/\n- Snapshot: /);
+  });
+
+  it('app launch 가 실패하면 Appium 오류에 실린 extras 값을 가리고, 틀린 인자는 값을 싣지 않고 Appium 을 부르기 전에 던진다', async () => {
+    fetchMock.mockImplementationOnce(async () => 답('com.shop'));
+    fetchMock.mockImplementationOnce(async () => 답({ error: 'unknown error', message: "am start -n com.shop/.QaLoginActivity --es token tok-SECRET-long --es t tok-SECRET exited 1" }, 500));
+    await expect(run(['-s=probe', 'app', 'launch', '.QaLoginActivity', '--', '--es', 'token', 'tok-SECRET-long', '--es', 't', 'tok-SECRET'], env)).rejects.toThrow(
+      'Appium 이 HTTP 500 로 답했다: am start -n com.shop/.QaLoginActivity --es token *** --es t *** exited 1',
+    );
+
+    fetchMock.mockClear();
+    await expect(run(['-s=probe', 'app', 'launch', '.QaLoginActivity', '--', '--bad', 'token', 'tok-SECRET'], env)).rejects.toThrow(/^app launch 의 intent 인자는 [^]*값은 오류에 안 싣는다\)$/);
+    await expect(run(['-s=probe', 'app', 'launch', '--', '--es', 'token', 'tok-SECRET'], env)).rejects.toThrow('app launch 에 activity 가 필요하다');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('붙은 session 은 --force 없이 거절한다', async () => {

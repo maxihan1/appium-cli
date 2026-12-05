@@ -1,6 +1,6 @@
 // crawl 이 화면 셋 그래프를 도는지(새 화면 · 연결 · back · 지름길 · 재시작 + 경로 다시 누르기 · 다른 앱 · 상한 · 스크롤) · 안 누를 것 · 확인 창과 화면 키 규칙을 본다
 
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -891,8 +891,64 @@ describe('crawl --login', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  describe('app launch — 앱 밖(Chrome OAuth)으로 로그인하는 앱의 로그인 입구', () => {
+    const 입구 = "# 테스트 빌드 로그인 입구\napp launch .QaLoginActivity -- --es server https://m.example --es token tok-SECRET\n";
+    // 입구 activity 가 맞는 토큰을 받으면 로그인한 첫 화면으로 뜬다
+    const 입구로그인 = (): void => {
+      const 기본처리 = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
+        const 답 = (await 기본처리(url, init)) as Response;
+        const 몸 = String(init.body);
+        if (url.endsWith('/execute/sync') && 몸.includes('com.shop/.QaLoginActivity') && 몸.includes('"tok-SECRET"')) 로그인됨 = true;
+        return 답;
+      });
+    };
+    // 크롤이 남긴 파일 · 출력에 토큰이 없나
+    const 토큰남은곳 = (출력: string): string[] => [
+      ...readdirSync('.appium-cli', { recursive: true, withFileTypes: true }).filter((d) => d.isFile() && readFileSync(join(d.parentPath, d.name)).includes('tok-SECRET')).map((d) => d.name),
+      ...(출력.includes('tok-SECRET') ? ['출력'] : []),
+    ];
+
+    it('로그아웃 판은 기본 activity 로 돌고, 로그인 판은 앱을 비운 뒤 입구 activity 를 intent 인자로 띄워 돌고, 다시 로그인도 같은 줄로 한다', async () => {
+      writeFileSync('login.txt', 입구);
+      입구로그인();
+
+      // --url 을 주면 스크립트 줄에 연결 인자가 붙는다 — `--` 뒤로 가면 intent 인자가 된다
+      const out = await run(['-s=c', 'crawl', '--login', 'login.txt', '--max', '40', '--url', 'http://farm:4723/wd/hub'], env);
+
+      const 띄움 = `mobile: startActivity ${JSON.stringify({ component: 'com.shop/.QaLoginActivity', extras: [['s', 'server', 'https://m.example'], ['s', 'token', 'tok-SECRET']] })}`;
+      const 비움 = 부름.indexOf('mobile: clearApp com.shop');
+      expect(부름.slice(0, 비움).filter((x) => x.startsWith('mobile: startActivity'))).toEqual([]); // 로그아웃 판은 입구를 안 쓴다
+      expect(부름.slice(비움, 비움 + 3)).toEqual(['mobile: clearApp com.shop', 'mobile: activateApp com.shop', 띄움]);
+      expect(부름.filter((x) => x === 띄움)).toHaveLength(1 + 결과().다시로그인);
+      expect(결과().screens.filter((x) => x.상태 === 로그인판).map((x) => x.key)).toContain(키('profile')); // 로그인해야 보이는 화면
+      expect(읽기('summary.json')).toEqual({ 멈춘까닭: null, 상태들: ['로그아웃', 로그인판], 예외: false });
+      expect(토큰남은곳(out)).toEqual([]);
+    });
+
+    it('입구를 못 띄우면 Appium 오류의 intent 값을 가려 멈추고, 로그아웃 판까지는 남긴다', async () => {
+      writeFileSync('login.txt', 입구);
+      const 기본처리 = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (url: string, init: RequestInit) =>
+        String(init.body).includes('QaLoginActivity')
+          ? new Response(JSON.stringify({ value: { error: 'unknown error', message: 'am start --es server https://m.example --es token tok-SECRET failed' } }), { status: 500 })
+          : 기본처리(url, init),
+      );
+
+      const 오류 = await run(['-s=c', 'crawl', '--login', 'login.txt'], env).then(() => '', (e: Error) => e.message);
+
+      expect(오류).toContain('am start --es server *** --es token *** failed');
+      expect(결과().예외).toContain('--es token ***');
+      expect(읽기('summary.json')).toEqual({ 멈춘까닭: null, 상태들: ['로그아웃'], 예외: true });
+      expect(토큰남은곳(오류)).toEqual([]);
+    });
+  });
+
   it.each([
     ['close\n', '1줄: close 은 못 쓴다'],
+    ['app clear\n', '1줄: app 은 launch 만 쓴다'],
+    ['app launch .QaLoginActivity --es token tok-SECRET\n', '1줄: intent 인자는 -- 뒤에 쓴다'],
+    ['tap ~x\napp launch .QaLoginActivity -- --bad token tok-SECRET\n', '2줄: app launch 의 intent 인자는'],
     ["# 주석\ntap e3\n", '2줄: ref 대신 선택자'],
     ['# 빈 스크립트\n', '로그인 스크립트가 비었다'],
     ['tap android=new UiSelector().text("로그인")\n', '1줄: android= 선택자는 따옴표로 묶는다'],

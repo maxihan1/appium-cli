@@ -214,6 +214,11 @@ const extras꼴: Record<string, string> = { '-e': 's', '--es': 's', '--esn': 'sn
 export function 띄우기(꾸러미: string, 앱: 띄운앱 = {}): { script: 'mobile: startActivity' | 'mobile: activateApp'; arg: Record<string, unknown> } {
   if (앱.optionalIntentArguments === undefined || 앱.appActivity === undefined) return { script: 'mobile: activateApp', arg: { appId: 꾸러미 } };
   const 낱 = [...앱.optionalIntentArguments.matchAll(/'([^']*)'|"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]!);
+  return { script: 'mobile: startActivity', arg: { component: `${꾸러미}/${앱.appActivity}`, extras: extras로(낱) } };
+}
+
+/** am extras 깃발 낱말들 → startActivity extras — 띄우기 · app launch 가 같이 쓴다 */
+export function extras로(낱: readonly string[]): string[][] {
   const extras: string[][] = [];
   for (let i = 0; i < 낱.length; ) {
     const 꼴 = extras꼴[낱[i]!];
@@ -224,5 +229,5 @@ export function 띄우기(꾸러미: string, 앱: 띄운앱 = {}): { script: 'mo
     extras.push([꼴, ...낱.slice(i + 1, i + 수)]);
     i += 수;
   }
-  return { script: 'mobile: startActivity', arg: { component: `${꾸러미}/${앱.appActivity}`, extras } };
+  return extras;
 }
