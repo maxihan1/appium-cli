@@ -217,7 +217,7 @@ export function 띄우기(꾸러미: string, 앱: 띄운앱 = {}): { script: 'mo
   return { script: 'mobile: startActivity', arg: { component: `${꾸러미}/${앱.appActivity}`, extras: extras로(낱) } };
 }
 
-/** am extras 깃발 낱말들 → startActivity extras — 띄우기 · app launch 가 같이 쓴다 */
+/** am extras 깃발 낱말들 → startActivity extras. 띄우기 · app launch 가 같이 쓴다 */
 export function extras로(낱: readonly string[]): string[][] {
   const extras: string[][] = [];
   for (let i = 0; i < 낱.length; ) {

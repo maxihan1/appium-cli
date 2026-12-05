@@ -942,12 +942,22 @@ describe('crawl --login', () => {
       expect(읽기('summary.json')).toEqual({ 멈춘까닭: null, 상태들: ['로그아웃'], 예외: true });
       expect(토큰남은곳(오류)).toEqual([]);
     });
+
+    it('붙은 session 은 꾸러미를 몰라 app launch 스크립트를 로그아웃 판 전에 거절한다', async () => {
+      writeFileSync('login.txt', 입구);
+      await run(['-s=k', 'attach', 's-1'], env);
+      [눌림, 부름] = [[], []];
+
+      await expect(run(['-s=k', 'crawl', '--force', '--login', 'login.txt'], env)).rejects.toThrow('붙은 session 은 시험 대상 앱 꾸러미를 몰라');
+      expect([눌림, 부름]).toEqual([[], []]);
+    });
   });
 
   it.each([
     ['close\n', '1줄: close 은 못 쓴다'],
     ['app clear\n', '1줄: app 은 launch 만 쓴다'],
     ['app launch .QaLoginActivity --es token tok-SECRET\n', '1줄: intent 인자는 -- 뒤에 쓴다'],
+    ['app launch -- --es token tok-SECRET\n', '1줄: app launch 에 activity 가 필요하다'],
     ['tap ~x\napp launch .QaLoginActivity -- --bad token tok-SECRET\n', '2줄: app launch 의 intent 인자는'],
     ["# 주석\ntap e3\n", '2줄: ref 대신 선택자'],
     ['# 빈 스크립트\n', '로그인 스크립트가 비었다'],

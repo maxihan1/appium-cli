@@ -108,7 +108,7 @@ npx appium-cli apis --file .appium-cli/artifacts/<id>/logcat.txt
 
 `app restart` · `app clear` 는 open 이 보낸 intent 인자(`--cap appium:optionalIntentArguments=…`)가 있으면 `activateApp` 대신 `mobile: startActivity`(`component: <꾸러미>/<activity>` · 같은 extras)로 다시 띄운다 — 서버 주소를 intent 로 받아 앱 데이터에 두는 앱(데모마켓)이 clear 뒤에도 같은 서버로 간다. `crawl --login` 도 판 사이에 같은 길로 띄운다. extras 깃발(`-e` · `--es` · `--esn` · `--ez` · `--ei` · `--el` · `--ef` · `--eu`)만 옮기고, 다른 인자면 앱을 건드리기 전에 거절한다. `Ran:` 은 글 인자(`-e` · `--es`)뿐이면 kit 부품 `인자로켜기` · `앱비우기` 에 `{ 이름: '값' }` 을 싣고, 다른 꼴이 끼면 같은 요청을 직접 부르는 줄(`mobile: clearApp` · `mobile: startActivity`)이다. 붙은 session 은 `--force` 가 있어야 한다.
 
-`app launch <activity> -- <intent 인자>` 는 앱을 비우지 않고 그 activity 를 `mobile: startActivity`(`component: <꾸러미>/<activity>` · 같은 extras)로 띄운다. 앱 밖(Chrome OAuth)으로 로그인하는 앱이 테스트 빌드에 둔 로그인 입구(토큰을 intent 로 받는 activity)를 띄우는 데 쓴다. `--es` 같은 깃발은 `--` 뒤에 둔다(옵션으로 읽히지 않게). `Ran:` 줄과 오류(Appium 답 포함)에서는 extras 값을 `***` 로 가린다.
+`app launch <activity> -- <intent 인자>` 는 앱을 비우지 않고 그 activity 를 `mobile: startActivity`(`component: <꾸러미>/<activity>` · 같은 extras)로 띄운다. 앱 밖(Chrome OAuth)으로 로그인하는 앱이 테스트 빌드에 둔 로그인 입구(토큰을 intent 로 받는 activity)를 띄우는 데 쓴다. `--es` 같은 깃발은 `--` 뒤에 둔다(옵션으로 읽히지 않게). `Ran:` 줄과 오류(Appium 답 포함)에서는 글(`-e` · `--es`) · 주소(`--eu`) 값을 `***` 로 가린다. 숫자 · 참거짓과 4자 안 되는 값은 오류 글에서 안 가린다. `.` 으로 시작하는 activity 는 시험 대상 앱 꾸러미에 붙는다. applicationId 와 코드 꾸러미가 다른 빌드는 전체 클래스 이름을 준다. attach 로 붙은 session 은 꾸러미를 몰라 거절한다.
 
 로컬 Appium(팜 아님)에서 영상이 필요하면 `record` 로 찍는다. 팜은 session 마다 영상을 남기니 `artifacts` 를 쓴다.
 
@@ -147,10 +147,10 @@ fill '~Password input field' 10203040
 tap '~Login button'
 ```
 
-앱 밖(Chrome OAuth)으로 로그인해 스크립트로 못 누르는 앱은 테스트 빌드의 로그인 입구를 `app launch` 한 줄로 띄운다. 로그아웃 판은 지금처럼 기본 activity 로 돌고, 로그인 판(다시 로그인 포함)은 앱을 비우고 띄운 뒤 이 줄로 입구를 띄운다. 토큰은 스크립트 파일에만 두고, 크롤 출력 · 결과 파일 · `Ran:` 줄 · 오류에서는 extras 값이 `***` 로 가려진다.
+앱 밖(Chrome OAuth)으로 로그인해 스크립트로 못 누르는 앱은 테스트 빌드의 로그인 입구를 `app launch` 한 줄로 띄운다. 로그아웃 판은 지금처럼 기본 activity 로 돌고, 로그인 판(다시 로그인 포함)은 앱을 비우고 띄운 뒤 이 줄로 입구를 띄운다. 토큰은 스크립트 파일에만 두고, 크롤 출력 · 결과 파일 · `Ran:` 줄 · 오류에서는 글 · 주소 extras 값이 `***` 로 가려진다.
 
 ```
-# login.txt — Mastodon 테스트 빌드
+# login.txt (Mastodon 테스트 빌드)
 app launch .QaLoginActivity -- --es server https://mastodon.example --es token <토큰> --es clientId <값> --es clientSecret <값>
 ```
 

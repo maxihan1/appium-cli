@@ -96,8 +96,9 @@ export const 도움말 = `appium-cli [-s=<session>] <명령> [인자]
   app restart | clear                앱을 다시 띄운다 (clear 는 앱 데이터를 지운 뒤) — open 의 intent 인자(optionalIntentArguments)를 다시 싣는다
                                      (Ran: await 앱다시켜기(driver, '<꾸러미>') · 앱비우기(driver) · 인자가 있으면 인자로켜기(driver, { … }) · 앱비우기(driver, { … }))
                                      붙은 session 은 --force 가 있어야 한다 (남의 앱을 다시 띄운다)
-  app launch <activity> [-- <intent 인자>]   그 activity 를 intent 인자와 띄운다 — 앱 밖(Chrome OAuth)으로 로그인하는 앱의 테스트 빌드 로그인 입구
-                                     (app launch .QaLoginActivity -- --es token <값> · 앱을 비우지 않는다 · Ran 줄 · 오류에서 extras 값은 *** 로 가린다)
+  app launch <activity> [-- <intent 인자>]   그 activity 를 intent 인자와 띄운다. 앱 밖(Chrome OAuth)으로 로그인하는 앱의 테스트 빌드 로그인 입구에 쓴다
+                                     (app launch .QaLoginActivity -- --es token <값> · 앱을 비우지 않는다 · 글 · 주소 extras 값은 Ran 줄 · 오류에서 *** 로 가린다)
+                                     .으로 시작하는 이름은 꾸러미 이름에 붙는다. applicationId 와 코드 꾸러미가 다른 빌드는 전체 클래스 이름을 준다
   app front                          다른 앱 · 시스템 화면을 본 뒤 시험 대상 앱을 다시 앞에 둔다 (Ran: await driver.activateApp('<꾸러미>'))
                                      화면이 시험 대상 앱이 아니면 snapshot 끝에 「- 앞 앱: <꾸러미>」 줄이 붙는다
   permission [grant|revoke <권한…>]   시험 대상 앱의 권한 — 인자가 없으면 요청한 권한마다 줌 · 안 줌, grant · revoke 는 창 없이 주고 뺀다
@@ -149,6 +150,7 @@ export const 도움말 = `appium-cli [-s=<session>] <명령> [인자]
                                      로그아웃은 로그인 판에서 다시 로그인할 수 있을 때만 누른다 (다시 로그인은 세 번까지)
                                      스크립트는 한 줄에 tap · fill · back · swipe · hide-keyboard · app launch 하나 (선택자는 따옴표로: fill '~Username input field' bob)
                                      앱 밖으로 로그인하는 앱은 app launch 한 줄로 로그인 입구를 띄운다 (app launch .QaLoginActivity -- --es token <값>)
+                                     붙은 session 은 시험 대상 앱 꾸러미를 몰라 app launch 줄을 못 쓴다 (로그아웃 판 전에 거절)
 
 디바이스 팜 (session 을 열기 전에 폰을 잡는다)
   devices                            팜의 폰과 상태
@@ -186,27 +188,38 @@ function API꼴(s: string | undefined): RegExp | undefined {
   return 식;
 }
 
-// 로그인 스크립트에 쓸 수 있는 명령 — 앱 안에서 누르고 넣는 것과 app launch(로그인 입구 activity) 만 (open · close · crawl 은 session 을 바꾼다)
+// 로그인 스크립트에 쓸 수 있는 명령. 앱 안에서 누르고 넣는 것과 app launch(로그인 입구 activity) 만 (open · close · crawl 은 session 을 바꾼다)
 const 스크립트명령 = new Set(['tap', 'click', 'fill', 'back', 'swipe', 'hide-keyboard', 'app']);
 
 /**
- * app launch 인자 — activity 와 `--` 뒤 am extras 깃발. 값(토큰)은 오류에 안 싣고 가릴 목록으로 돌려준다.
+ * app launch 인자. activity 와 `--` 뒤 am extras 깃발이다. 값(토큰)은 오류에 안 싣고 가릴 목록으로 돌려준다.
  * 깃발은 parseArgs 가 모르는 옵션이라 `--` 뒤에 둔다(phone location 의 음수와 같다)
  */
 function 입구(인자: readonly string[]): { activity: string; extras: string[][]; 값들: string[] } {
   const [activity, ...깃발] = 인자;
-  if (activity === undefined || activity === '' || activity.startsWith('-')) throw new Error('app launch 에 activity 가 필요하다 — app launch .LoginActivity -- --es token <값>');
+  if (activity === undefined || activity === '' || activity.startsWith('-')) throw new Error('app launch 에 activity 가 필요하다. 예: app launch .LoginActivity -- --es token <값>');
+  if (activity.includes('/')) throw new Error('app launch 의 activity 에는 꾸러미를 붙이지 않는다(/ 없이). 시험 대상 앱 꾸러미에 붙여 띄운다');
   let extras: string[][];
   try {
     extras = extras로(깃발);
   } catch {
     throw new Error('app launch 의 intent 인자는 -e · --es · --esn · --ez · --ei · --el · --ef · --eu 깃발마다 키 · 값이다 (값은 오류에 안 싣는다)');
   }
-  return { activity, extras, 값들: extras.flatMap((e) => (e[2] === undefined || e[2] === '' ? [] : [e[2]])) };
+  // 글(s) · 주소(u) 값만 가린다. 숫자 · 참거짓은 비밀이 아니고, 가리면 오류 글의 HTTP 번호까지 바뀐다
+  return { activity, extras, 값들: extras.flatMap((e) => (가릴꼴.has(e[0]!) && e[2] !== undefined && e[2] !== '' ? [e[2]] : [])) };
 }
+const 가릴꼴 = new Set(['s', 'u']);
 
-// 긴 값부터 바꾼다 — 짧은 값이 긴 값 안에 들어 있어도 긴 값이 통째로 가려진다
-const 가린다 = (글: string, 값들: readonly string[]): string => [...값들].sort((a, b) => b.length - a.length).reduce((g, v) => g.replaceAll(v, '***'), 글);
+/**
+ * 오류 글에서 값을 가린다. Appium 이 am 명령 줄을 셸 따옴표 · JSON 으로 실어 보낼 수 있어 날 값 · JSON 이스케이프 · 역슬래시 이스케이프를 다 본다.
+ * 긴 값부터 바꿔 짧은 값이 긴 값 안에 들어 있어도 긴 값이 통째로 가려진다. 4자 안 되는 값은 비밀로 안 보고 둔다(가리면 오류 글이 깨진다)
+ */
+const 가린다 = (글: string, 값들: readonly string[]): string =>
+  값들
+    .filter((v) => v.length >= 4)
+    .flatMap((v) => [v, JSON.stringify(v).slice(1, -1), v.replace(/[^\w]/g, '\\$&')])
+    .sort((a, b) => b.length - a.length)
+    .reduce((g, v) => g.replaceAll(v, '***'), 글);
 
 // ref 대신 선택자(`~desc` · `id=…` · `android=…`)도 받는다 — 로그인 스크립트처럼 ref 번호를 모르고 쓸 때.
 // `android=` 는 test_platform 케이스 규칙의 부모 꼴 · 뜨는 창 꼴(UiSelector)이다
@@ -220,9 +233,11 @@ function 스크립트읽기(글: string): string[][] {
     if (!스크립트명령.has(낱[0]!)) throw new Error(`로그인 스크립트 ${i + 1}줄: ${낱[0]} 은 못 쓴다 — tap · fill · back · swipe · hide-keyboard · app launch 만`);
     if (낱[0] === 'app') {
       if (낱[1] !== 'launch') throw new Error(`로그인 스크립트 ${i + 1}줄: app 은 launch 만 쓴다`);
-      if (낱[3] !== undefined && 낱[3] !== '--') throw new Error(`로그인 스크립트 ${i + 1}줄: intent 인자는 -- 뒤에 쓴다 — app launch .LoginActivity -- --es token <값>`);
+      // activity → `--` → 깃발 차례로 본다
       try {
-        입구([낱[2] ?? '', ...낱.slice(4)]);
+        입구([낱[2] ?? '']);
+        if (낱[3] !== undefined && 낱[3] !== '--') throw new Error('intent 인자는 -- 뒤에 쓴다. 예: app launch .LoginActivity -- --es token <값>');
+        입구([낱[2]!, ...낱.slice(4)]);
       } catch (e) {
         throw new Error(`로그인 스크립트 ${i + 1}줄: ${(e as Error).message}`);
       }
@@ -645,12 +660,14 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
       if (!상태인가(`로그인:${역할}`)) throw new Error(`--role 은 앞뒤 빈칸 없이 40자까지다: ${역할}`);
       const 줄들 = values.login === undefined ? null : 스크립트읽기(await readFile(values.login, 'utf8'));
       if (줄들 !== null) 띄우기('', s.앱); // 판 사이에 다시 띄울 intent 인자도
+      // app launch 는 꾸러미를 알아야 한다(아래 app 명령). 로그아웃 판을 다 돈 뒤에 죽지 않게 먼저 거절한다
+      if (s.붙음 === true && 줄들?.some((줄) => 줄[0] === 'app') === true) throw new Error('붙은 session 은 시험 대상 앱 꾸러미를 몰라 로그인 스크립트의 app launch 를 못 쓴다. open 으로 연 session 에서 crawl 한다');
       const 연결인자 = [...(values.url === undefined ? [] : ['--url', values.url]), ...(values.token === undefined ? [] : ['--token', values.token])];
       const 로그인 = 줄들 === null ? undefined : {
         역할,
         ...(s.앱 === undefined ? {} : { 앱: s.앱 }),
         돌린다: async (): Promise<void> => {
-          // 연결 인자를 앞에 둔다 — app launch 의 `--` 뒤에 붙으면 intent 인자로 읽힌다
+          // 연결 인자를 앞에 둔다. app launch 의 `--` 뒤에 붙으면 intent 인자로 읽힌다
           for (const 줄 of 줄들) await run([`-s=${이름}`, ...연결인자, ...줄], env);
         },
       };
@@ -1166,8 +1183,10 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
         코드 = `await driver.activateApp(${따옴표(앱)})`;
         break;
       }
-      // launch 는 인자를 먼저 본다 — 틀리면 Appium 을 부르기 전에 던진다
+      // launch 는 인자를 먼저 본다. 틀리면 Appium 을 부르기 전에 던진다
       const 띄울입구 = 할일 === 'launch' ? 입구(인자.slice(1)) : null;
+      // 붙은 session 은 꾸러미를 모른다. 앞 앱(OAuth 의 Chrome)으로 띄우지 않게 거절한다
+      if (띄울입구 !== null && s.앱?.appPackage === undefined && s.붙음 === true) throw new Error('시험 대상 앱 꾸러미를 모른다 — open 으로 연 session 에서만 쓴다');
       const 꾸러미 = s.앱?.appPackage ?? String(await 부른다(c, 'GET', `/session/${sid}/appium/device/current_package`));
       if (띄울입구 !== null) {
         // 로그인 입구(테스트 빌드의 토큰 받는 activity)를 앱을 비우지 않고 띄운다. intent 값(토큰)은 Ran 줄 · 오류에서 가린다
@@ -1175,7 +1194,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
         await 부른다(c, 'POST', `/session/${sid}/execute/sync`, { script: 'mobile: startActivity', args: [{ component: `${꾸러미}/${activity}`, extras }] }).catch((e: unknown) => {
           throw e instanceof Error ? Object.assign(new Error(가린다(e.message, 값들)), { status: (e as { status?: number }).status }) : e;
         });
-        const 가린것 = extras.map((e) => (e.length === 3 ? [e[0], e[1], '***'] : e));
+        const 가린것 = extras.map((e) => (가릴꼴.has(e[0]!) ? [e[0], e[1], '***'] : e));
         코드 = `await driver.execute('mobile: startActivity', ${JSON.stringify({ component: `${꾸러미}/${activity}`, extras: 가린것 })})`;
         break;
       }
