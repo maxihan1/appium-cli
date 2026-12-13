@@ -31,7 +31,7 @@ PR #15 ~ #17 에서 해 온 방식을 그대로 적었다. 일 하나 = 브랜�
 ## 4. PR · merge · 태그
 
 1. merge 전에 맡은 일을 이 작업 안에서 누락 없이 완료했는지 본다(이어 달리기 세션이든 아니든 같다). 남은 일을 다른 목록으로 넘기지 않고, 완료할 수 없으면 merge 하지 않고 중단해 보고한다
-2. `git push -u origin <브랜치>` → `gh pr create --title "<커밋 제목>" --body "<본문>"`. 본문은 `## 한 일`(무엇 · 왜) · `## 확인 방법`(테스트 수 · 폰 실측 여부), 있으면 `## 남는 것`, 판을 올렸으면 `## 머지 뒤`(태그)
+2. `git push -u origin <브랜치>` → `gh pr create --title "<커밋 제목>" --body "<본문>"`. 본문은 `## 한 일`(무엇 · 왜) · `## 확인 방법`(테스트 수 · 폰 실측 여부), 판을 올렸으면 `## 머지 뒤`(태그)
 3. `gh pr merge <번호> --merge --delete-branch` → `gh pr view <번호> --json state -q .state` 가 `MERGED` 인지 본다
 4. 정리한다. `ExitWorktree` 를 `keep` 으로 불러 루트로 나온다 → 루트에서 `git pull --ff-only origin main` → `git worktree remove <작업 폴더>` → `git branch -d <브랜치>`. 앞 단계가 실패하면 아무것도 지우지 않고 보고한다
 5. 판을 올렸으면 루트에서 `git tag v<판> HEAD`(merge 커밋) → `git push origin v<판>`. 받는 쪽(test_platform · Commander)은 `github:maxihan1/appium-cli#v<판>` 으로 올린다
