@@ -59,6 +59,10 @@ afterEach(() => {
 const 실행들 = (): unknown[] =>
   (fetchMock.mock.calls as [string, RequestInit][]).filter(([u]) => u.endsWith('/execute/sync')).map(([, i]) => JSON.parse(i.body as string) as unknown);
 const 바꾸기 = (): unknown[] => 실행들().filter((x) => (x as { script: string }).script === 'mobile: changePermissions');
+const 다시띄움 = [
+  { script: 'mobile: terminateApp', args: [{ appId: 'com.shop' }] },
+  { script: 'mobile: activateApp', args: [{ appId: 'com.shop' }] },
+];
 
 describe('permission', () => {
   it('인자가 없으면 앱이 요청한 권한마다 줌 · 안 줌을 낸다', async () => {
@@ -88,10 +92,10 @@ describe('permission', () => {
     expect(out).toContain('- 탐색이 끝나면 되돌린다: permission revoke android.permission.CAMERA');
   });
 
-  it('준 권한을 revoke 하면 꺼진 앱을 다시 띄우고 새 화면을 찍는다', async () => {
+  it('준 권한을 revoke 하면 앱을 끈 뒤 다시 띄워(app restart 와 같은 순서) 첫 화면을 찍는다', async () => {
     const out = await run(['-s=probe', 'permission', 'revoke', 'POST_NOTIFICATIONS', 'CAMERA'], env);
 
-    expect(실행들().at(-1)).toEqual({ script: 'mobile: activateApp', args: [{ appId: 'com.shop' }] });
+    expect(실행들().slice(-2)).toEqual(다시띄움);
     expect(out).toContain("{ 뺀다: ['android.permission.POST_NOTIFICATIONS', 'android.permission.CAMERA'] }");
     expect(out).toContain('- 탐색이 끝나면 되돌린다: permission grant android.permission.POST_NOTIFICATIONS\n- 권한을 빼서 꺼진 앱을 다시 띄웠다\n- Snapshot: ');
   });
@@ -115,7 +119,7 @@ describe('permission', () => {
     const 던짐 = run(['-s=probe', 'permission', 'revoke', 'POST_NOTIFICATIONS', 'CAMERA'], env);
 
     await expect(던짐).rejects.toThrow('- 탐색이 끝나면 되돌린다: permission grant android.permission.POST_NOTIFICATIONS\n- 권한을 빼서 꺼진 앱을 다시 띄웠다');
-    expect(실행들().at(-1)).toEqual({ script: 'mobile: activateApp', args: [{ appId: 'com.shop' }] });
+    expect(실행들().slice(-2)).toEqual(다시띄움);
   });
 
   it('다시 띄울 수 없는 intent 인자면 권한을 빼기 전에 던진다', async () => {
