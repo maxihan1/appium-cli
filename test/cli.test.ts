@@ -395,13 +395,13 @@ describe('swipe-in · drag · pinch-open · pinch-close · tap-xy', () => {
     fetchMock.mockImplementation(async (url: string, init: RequestInit) => (url.endsWith('/rect') ? 답({ x: 100, y: 200, width: 50, height: 61 }) : 기본(url, init)));
 
     const out = await run(['-s=probe', 'drag', 'e3', 'id=com.shop:id/pw'], env);
-    expect(손짓들()).toEqual([{ script: 'mobile: dragGesture', args: [{ elementId: 'el-9', endX: 125, endY: 231 }] }]);
+    expect(손짓들()).toEqual([{ script: 'mobile: dragGesture', args: [{ elementId: 'el-9', endX: 125, endY: 231, speed: 500 }] }]);
     expect(첫줄(out)).toBe("Ran: await 끌어놓기(driver, '~로그인 > 시작', 'id=com.shop:id/pw')");
   });
 
   it('drag 는 주소 없는 ref 가 끼면 두 ref 의 가운데 좌표로 끌고 좌표 주석을 준다 — 선택자와 섞이면 던진다', async () => {
     const out = await run(['-s=probe', 'drag', 'e2', 'e3'], env);
-    expect(손짓들()[0]!.args[0]).toEqual({ startX: 20, startY: 30, endX: 20, endY: 60 });
+    expect(손짓들()[0]!.args[0]).toEqual({ startX: 20, startY: 30, endX: 20, endY: 60, speed: 500 });
     expect(첫줄(out)).toBe('Ran: // 주소 없음 — desc 도 id 도 없다. text= 로 찾지 않는다 (좌표 20,30 에서 20,60 로 끌었다)');
 
     fetchMock.mockClear();
@@ -545,9 +545,9 @@ describe('clear · press · type · clipboard', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('type 은 포커스 칸에 mobile: type 으로 치고 포커스칸에치기 코드를 준다 — 폰이 안 받으면 던진다', async () => {
+  it('type 은 포커스 칸에 한 글자씩 mobile: type 으로 치고 포커스칸에치기 코드를 준다 — 폰이 안 받으면 던진다', async () => {
     const out = await run(['-s=probe', 'type', "12'34"], env);
-    expect(보낸()).toEqual([{ script: 'mobile: type', args: [{ text: "12'34" }] }]);
+    expect(보낸()).toEqual([..."12'34"].map((text) => ({ script: 'mobile: type', args: [{ text }] })));
     expect(첫줄(out)).toBe("Ran: await 포커스칸에치기(driver, '12\\'34')");
 
     await expect(run(['-s=probe', 'type'], env)).rejects.toThrow('type 에 칠 글이 필요하다');

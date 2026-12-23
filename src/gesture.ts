@@ -54,6 +54,8 @@ export async function 기다린다(c: 연결, sid: string, 라벨: string, 맞�
 
 /** kit 손동작 부품(요소안에서밀기 · 벌리기 · 오므리기)과 같은 정도 — Ran 줄을 옮기면 같은 길이로 움직인다 */
 export const 손동작정도 = 0.75;
+/** 끌어 놓는 속도(초당 화소) — kit 끌어놓기 와 같은 값. 안 주면 드라이버가 너무 빨리 끌어 목록 순서 바꾸기가 못 알아챈다(S21+ 2026-12-23) */
+export const 끄는속도 = 500;
 
 export const 밀방향들 = ['up', 'down', 'left', 'right'] as const;
 export type 밀방향 = (typeof 밀방향들)[number];

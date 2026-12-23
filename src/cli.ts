@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util';
 import { extras로, logcat을읽는다, 가라앉기, 띄우기, 산출물을받는다, 연결주소, 부른다, 요소를찾는다, 좌표를누른다, 화면을기다린다, type 띄운앱, type 연결 } from './appium.js';
 import { crawl, 본다 } from './crawl.js';
 import { 결과파일들, 상태인가, 저장본모양 } from './crawl-out.js';
-import { 기다린다, 길게기본_ms, 길게누른다, 두번누른다, 맞추기, 밀방향인가, 방향말, 방향으로, 상자, 손동작정도, 손짓, 양의정수, 토스트를본다, 토스트줄 } from './gesture.js';
+import { 기다린다, 길게기본_ms, 길게누른다, 끄는속도, 두번누른다, 맞추기, 밀방향인가, 방향말, 방향으로, 상자, 손동작정도, 손짓, 양의정수, 토스트를본다, 토스트줄 } from './gesture.js';
 import { 굴려찾기선택자, 먼저뜬다, 보인다, 세어본다, 셈줄, 조회한다 } from './find.js';
 import { 키인가, 폰키 } from './input.js';
 import { 긋는다, 인자를읽는다, 읽기명령을부른다, 읽기명령이름, 자리들, 점글, 점들을읽는다, 테두리상자, type 상자 as 요소상자 } from './escape.js';
@@ -1044,7 +1044,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
       if (둘[0].막힘 === null && 둘[1].막힘 === null) {
         const 집을 = await 찾는다(c, sid, 둘[0].loc!);
         const 놓을 = (await 부른다(c, 'GET', `/session/${sid}/element/${await 찾는다(c, sid, 둘[1].loc!)}/rect`)) as { x: number; y: number; width: number; height: number };
-        await 손짓(c, sid, 'mobile: dragGesture', { elementId: 집을, endX: Math.round(놓을.x + 놓을.width / 2), endY: Math.round(놓을.y + 놓을.height / 2) });
+        await 손짓(c, sid, 'mobile: dragGesture', { elementId: 집을, endX: Math.round(놓을.x + 놓을.width / 2), endY: Math.round(놓을.y + 놓을.height / 2), speed: 끄는속도 });
         코드 = `await 끌어놓기(driver, ${따옴표(둘[0].loc!)}, ${따옴표(둘[1].loc!)})`;
       } else {
         // 하나라도 주소가 없으면 화면 글의 자리로 끈다 — 케이스에는 못 옮긴다
@@ -1053,7 +1053,7 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
           if (p === null) throw new Error(x.el === null ? `${인자[i]} 는 선택자다 — 주소 없는 ref 와 함께 끌 때는 둘 다 ref 로 준다` : `${인자[i]} 의 위치를 모른다`);
           return p;
         });
-        await 손짓(c, sid, 'mobile: dragGesture', { startX: 점[0]!.x, startY: 점[0]!.y, endX: 점[1]!.x, endY: 점[1]!.y });
+        await 손짓(c, sid, 'mobile: dragGesture', { startX: 점[0]!.x, startY: 점[0]!.y, endX: 점[1]!.x, endY: 점[1]!.y, speed: 끄는속도 });
         코드 = `// ${둘[0].막힘 ?? 둘[1].막힘} (좌표 ${점[0]!.x},${점[0]!.y} 에서 ${점[1]!.x},${점[1]!.y} 로 끌었다)`;
       }
       break;
@@ -1167,9 +1167,12 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
     case 'type': {
       const 글 = 인자[0];
       if (글 === undefined || 글 === '') throw new Error('type 에 칠 글이 필요하다 — 칸을 먼저 tap 해서 포커스를 준다');
-      // 포커스가 있는 칸에 키를 하나씩 친다 — 인증번호 여섯 칸처럼 칠 때마다 다음 칸으로 넘어가는 화면도 받는다
-      const 됨 = await 부른다(c, 'POST', `/session/${sid}/execute/sync`, { script: 'mobile: type', args: [{ text: 글 }] });
-      if (됨 === false) throw new Error('폰이 글을 받지 않았다 — 칸을 먼저 tap 해서 포커스를 준다(snapshot 의 포커스 줄)');
+      // 포커스가 있는 칸에 키를 하나씩 친다 — 인증번호 여섯 칸처럼 칠 때마다 다음 칸으로 넘어가는 화면도 받는다.
+      // 한 글자가 요청 하나다. 한 번에 보내면 다음 칸으로 넘어가는 것보다 빨라 글자를 잃는다(S21+ 여섯 칸 · 2026-12-23)
+      for (const 자 of 글) {
+        const 됨 = await 부른다(c, 'POST', `/session/${sid}/execute/sync`, { script: 'mobile: type', args: [{ text: 자 }] });
+        if (됨 === false) throw new Error('폰이 글을 받지 않았다 — 칸을 먼저 tap 해서 포커스를 준다(snapshot 의 포커스 줄)');
+      }
       코드 = `await 포커스칸에치기(driver, ${따옴표(글)})`;
       break;
     }
