@@ -261,7 +261,8 @@
 ## 2026-12-23 S21+ 에서 찾은 결함 넷 (v0.21.1)
 - S21+(SM-G996N · Android 15 · appium-android-driver 14.2.0)에서 2026-12-23 16:09~16:12 에 봤다. 고친 뒤 폰에서는 아직 안 돌려 봤다.
 - `permission revoke` 는 권한을 뺀 뒤 `mobile: terminateApp` 을 보내고 다시 띄운다. `app restart` · kit `권한상태에서` 와 같은 순서다. 프로세스가 꺼져도 화면 기록은 남아서 activateApp 만 보내면 빼기 전에 보던 화면이 떴다(다섯 번 모두).
-- 남는 한계. 드라이버의 `terminateApp` 은 앱 프로세스가 없으면 아무 일도 안 한다(소스로 봤다). 앱이 뒤에 있을 때 권한을 빼면 마지막 화면이 뜰 수 있다. `app restart` 와 kit 도 같다.
+- 드라이버의 `terminateApp` 은 앱 프로세스가 없으면 아무 일도 안 하고 `false` 를 준다(소스로 봤다). 권한을 뺄 때 앱이 뒤에 있으면 Android 는 앱을 끄기만 하고 다시 띄우지 않는다(AOSP android15 소스). 그러면 화면 기록이 남아 마지막 화면이 뜬다. `permission revoke` 는 `false` 를 받으면 앱을 앞에 둔 뒤 다시 끈다.
+- 남는 한계. `app restart` 와 kit `권한상태에서` · `앱다시켜기` 는 `false` 를 안 본다. 앱이 벌써 꺼져 있었으면 마지막 화면이 뜰 수 있다. `app restart` 는 kit 부품과 같은 요청이라 여기서만 바꾸지 않았다.
 - 패키지 이름으로 열면 드라이버가 `appActivity` 를 `<꾸러미>/<activity>` 로 준다. 같은 식으로 component 를 짓는 kit `인자로켜기` 가 S21+ 에서 `<꾸러미>/<꾸러미>/<activity>` 를 보내 "does not exist" 로 실패했다. `띄우기` 는 `/` 가 있으면 그대로 component 로 쓴다. activity 이름에는 `/` 가 못 들어가서 앞의 꾸러미는 비교하지 않는다. `app restart` · `app clear` · `permission revoke` · `crawl --login` 이 다 이 함수를 쓴다.
 - `app launch` 는 안 바꿨다. `/` 가 든 activity 를 Appium 을 부르기 전에 거절하고 있어 꾸러미가 두 번 붙지 않는다(2026-12-05 에 정한 것).
 - 웹 화면 읽기는 body 가 바로 가진 글도 맨 앞 줄로 낸다. body 는 제 글만 본다. `role` · `onclick` 이 있는 body 를 누를 것으로 보면 제 글이 없는 페이지에도 줄이 생기고 이름이 페이지 글 전체가 된다. 포커스가 없을 때의 `activeElement` 도 body 라 포커스를 안 적는다.

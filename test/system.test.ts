@@ -22,6 +22,8 @@ let 줌 = ['android.permission.POST_NOTIFICATIONS'];
 let 바꾸기막힘 = false;
 // 막혔을 때도 이 이름들까지는 바뀐다 — 여러 권한을 차례로 바꾸다 도중에 실패한 꼴
 let 막히기전 = [] as string[];
+// 뒤에 있던 앱은 권한을 빼면 꺼진 채로 남는다. 프로세스가 없으면 드라이버의 terminateApp 은 아무 일도 안 하고 false 를 준다
+let 꺼져있음 = false;
 
 beforeEach(async () => {
   Object.assign(가라앉기, { 최대_ms: 0, 간격_ms: 0, 찾기_ms: 10_000 });
@@ -30,6 +32,7 @@ beforeEach(async () => {
   줌 = ['android.permission.POST_NOTIFICATIONS'];
   바꾸기막힘 = false;
   막히기전 = [];
+  꺼져있음 = false;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
     const path = url.replace('http://farm:4723/wd/hub', '');
@@ -45,6 +48,8 @@ beforeEach(async () => {
       줌 = action === 'grant' ? [...new Set([...줌, ...바꿀])] : 줌.filter((p) => !바꿀.includes(p));
       if (바꾸기막힘) return 답({ error: 'unknown error', message: 'pm 이 막혔다' }, 500);
     }
+    if (body?.script === 'mobile: terminateApp') return 답(!꺼져있음);
+    if (body?.script === 'mobile: activateApp') 꺼져있음 = false;
     return 답(init.method === 'DELETE' ? null : {});
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -98,6 +103,13 @@ describe('permission', () => {
     expect(실행들().slice(-2)).toEqual(다시띄움);
     expect(out).toContain("{ 뺀다: ['android.permission.POST_NOTIFICATIONS', 'android.permission.CAMERA'] }");
     expect(out).toContain('- 탐색이 끝나면 되돌린다: permission grant android.permission.POST_NOTIFICATIONS\n- 권한을 빼서 꺼진 앱을 다시 띄웠다\n- Snapshot: ');
+  });
+
+  it('앱이 뒤에 있어 벌써 꺼져 있으면(terminateApp 이 false) 앞에 둔 뒤 다시 꺼서 첫 화면을 찍는다', async () => {
+    꺼져있음 = true;
+    await run(['-s=probe', 'permission', 'revoke', 'POST_NOTIFICATIONS'], env);
+
+    expect(실행들().slice(3)).toEqual([...다시띄움, ...다시띄움]);
   });
 
   it('안 준 권한만 revoke 하면 바뀐 것이 없어 앱을 다시 띄우지 않는다', async () => {
