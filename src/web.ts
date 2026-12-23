@@ -109,7 +109,8 @@ ${식글}`;
 /**
  * 웹뷰 안에서 도는 화면 읽기 — 보이는 요소 가운데 누를 수 있거나 제 글이 있는 것을 `[ref=wN]` 줄로 내고 요소에 표를 단다.
  * 주소는 여기서 고르지 않는다 — 줄마다 XPath 를 세면 큰 페이지에서 느려서 그 ref 를 쓸 때(웹주소) 고른다. 비밀번호 칸의 값은 싣지 않는다.
- * body 는 바로 가진 글이 있을 때만 맨 앞 줄로 낸다. 누를 것으로 보면 이름이 페이지 글 전체가 된다. 포커스가 없으면 activeElement 가 body 라 포커스도 안 적는다
+ * body 는 바로 가진 글이 있을 때만 맨 앞 줄로 낸다. 누를 것으로 보면 이름이 페이지 글 전체가 된다. 포커스가 없으면 activeElement 가 body 라 포커스도 안 적는다.
+ * 누를 것 안의 글은 그 줄이 이미 실어 건너뛴다. body 는 role · onclick 이 있어도 그런 줄이 없으니 자식 글을 건너뛰지 않는다
  */
 export const 웹읽기 = `${도우미글}
 const 최대 = 300;
@@ -133,7 +134,7 @@ for (const e of 몸 ? [몸, ...몸.querySelectorAll('*')] : []) {
   const 누를 = e !== 몸 && e.matches(누름);
   const 글 = 제글(e);
   if (!누를 && 글 === '' && e.tagName !== 'IMG') continue;
-  if (!누를 && e.parentElement && e.parentElement.closest(누름)) continue;
+  if (!누를 && e.parentElement && ![null, 몸].includes(e.parentElement.closest(누름))) continue;
   if (!보임(e)) continue;
   if (줄.length >= 최대) { 넘침++; continue; }
   const ref = 'w' + (줄.length + 1);

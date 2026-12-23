@@ -253,9 +253,14 @@ describe('웹 화면 읽기 — body 가 바로 가진 글', () => {
     expect(읽은줄(요소만든다('BODY', {}, 'I am some page content', ...자식들()))).toEqual(['text "I am some page content" [ref=w1]', 'link "i am a link" [ref=w2]', 'text "본문" [ref=w3]']);
   });
 
-  it('body 에 제 글이 없으면 body 줄이 없다. role 이 있는 body 도 같다', () => {
-    expect(읽은줄(요소만든다('BODY', {}, '\n', ...자식들(), '\n'))).toEqual(['link "i am a link" [ref=w1]', 'text "본문" [ref=w2]']);
-    expect(읽은줄(요소만든다('BODY', { role: 'main' }, ...자식들()))).toEqual(['link "i am a link" [ref=w1]']);
+  it('body 에 제 글이 없으면 body 줄이 없다. role 이 있는 body 도 자식 글을 덮지 않아 줄이 같다', () => {
+    for (const 속성 of [{}, { role: 'main' }] as Record<string, string>[]) {
+      expect(읽은줄(요소만든다('BODY', 속성, '\n', ...자식들(), 요소만든다('A', {}, 요소만든다('B', {}, '굵은 링크')), '\n'))).toEqual([
+        'link "i am a link" [ref=w1]',
+        'text "본문" [ref=w2]',
+        'link "굵은 링크" [ref=w3]',
+      ]);
+    }
   });
 
   it('body 줄의 주소로 페이지 글 전체를 쓰지 않는다. 글이 둘로 나뉘어 이름으로 못 찾으면 body 다', () => {
