@@ -20,6 +20,8 @@ let 망 = { wifi: true, data: false };
 let 밤 = 'no';
 let 글자 = 'null';
 let 셸막힘 = false;
+// am stop-service 가 stderr 에 적는 글. 멈췄을 때도 종료 코드가 255 라 드라이버는 "Service stopped" 만 답으로 주고 나머지는 던진다
+let 서비스글 = 'Service stopped';
 
 beforeEach(async () => {
   Object.assign(가라앉기, { 최대_ms: 0, 간격_ms: 0, 찾기_ms: 10_000 });
@@ -29,6 +31,7 @@ beforeEach(async () => {
   밤 = 'no';
   글자 = 'null';
   셸막힘 = false;
+  서비스글 = 'Service stopped';
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
     const path = url.replace('http://farm:4723/wd/hub', '');
@@ -57,6 +60,9 @@ beforeEach(async () => {
         if (a[0] === 'put') 글자 = a[3]!;
         return 답(a[0] === 'get' ? `${글자}\n` : '');
       }
+      case 'mobile: stopService':
+        if (서비스글.includes('Service stopped')) return 답(서비스글);
+        return 답({ error: 'unknown error', message: `Error executing adbExec. Original error: 'Command 'adb shell am stop-service -n ${String(arg.component)}' exited with code 255'; Command output: ${서비스글}` }, 500);
       case 'mobile: getDeviceTime':
         return 답(arg.format === 'YYYY-MM-DD' ? '2026-11-16' : '2026-11-16T09:30:00+09:00');
       default:
@@ -110,7 +116,7 @@ describe('phone', () => {
     expect(망).toEqual({ wifi: true, data: true });
   });
 
-  it('location 은 setGeolocation · reset 은 resetGeolocation — 범위 밖 · 글자는 보내지 않는다', async () => {
+  it('location 은 setGeolocation · reset 은 가짜 위치 서비스를 멈춘다 — 범위 밖 · 글자는 보내지 않는다', async () => {
     const out = await run(['-s=probe', 'phone', 'location', '--', '-33.86', '151.21'], env);
     expect(실행들()).toEqual([{ script: 'mobile: setGeolocation', args: [{ latitude: -33.86, longitude: 151.21 }] }]);
     expect(앞줄(out, 3)).toEqual([
@@ -120,10 +126,17 @@ describe('phone', () => {
     ]);
     fetchMock.mockClear();
     await run(['-s=probe', 'phone', 'location', 'reset'], env);
-    expect(실행들()).toEqual([{ script: 'mobile: resetGeolocation', args: [{}] }]);
+    expect(실행들()).toEqual([{ script: 'mobile: stopService', args: [{ component: 'io.appium.settings/.LocationService' }] }]);
     fetchMock.mockClear();
     for (const 틀림 of [[], ['91', '0'], ['37.5'], ['서울', '역']]) await expect(run(['-s=probe', 'phone', 'location', ...틀림], env)).rejects.toThrow('phone location 은');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('location reset 은 서비스가 이미 멈춰 있으면(드라이버가 던진다) 거둔 것으로 보고, 다른 이유로 못 멈추면 던진다', async () => {
+    서비스글 = 'Service not stopped: was not running.';
+    expect(앞줄(await run(['-s=probe', 'phone', 'location', 'reset'], env), 2)).toEqual(['Ran: // 케이스에서는 폰상태에서 구간이 끝나면 kit 이 되돌린다', 'Was: 가짜 위치(있었다면)']);
+    서비스글 = 'Error stopping service';
+    await expect(run(['-s=probe', 'phone', 'location', 'reset'], env)).rejects.toThrow(/^가짜 위치를 못 거뒀다 — .*Error stopping service$/);
   });
 
   it('dark 는 night 모드를 바꾸고 앞 값이 같으면 되돌릴 명령이 없다', async () => {

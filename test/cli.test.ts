@@ -497,6 +497,7 @@ describe('draw · exec', () => {
   it('exec 는 폰 셸 · 부품이 있는 명령 · 목록 밖 명령 · 객체가 아닌 인자를 부르지 않고 던진다', async () => {
     await expect(run(['-s=probe', 'exec', 'mobile: shell', '{"command":"rm"}'], env)).rejects.toThrow('exec 는 mobile: shell 을 부르지 않는다 — 폰 셸은 열지 않는다');
     await expect(run(['-s=probe', 'exec', 'mobile: setConnectivity'], env)).rejects.toThrow('phone network · 케이스는 폰상태에서');
+    await expect(run(['-s=probe', 'exec', 'mobile: stopService', '{"component":"io.appium.settings/.LocationService"}'], env)).rejects.toThrow('가짜 위치는 phone location reset');
     await expect(run(['-s=probe', 'exec', 'mobile: fingerprint'], env)).rejects.toThrow('exec 는 읽기만 하는 명령만 부른다');
     await expect(run(['-s=probe', 'exec'], env)).rejects.toThrow('받은 것: (없음)');
     await expect(run(['-s=probe', 'exec', 'getSystemBars', '[1]'], env)).rejects.toThrow('exec 의 인자는 JSON 객체다');
