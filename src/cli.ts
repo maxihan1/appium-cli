@@ -803,9 +803,16 @@ export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env):
       const { 앞, 되돌리기, 실패 } = await 권한바꾼다(c, sid, 꾸러미, 줄까, 온이름);
       const 줄 = [`Ran: // 케이스에서는 구간으로 쓴다 — await 권한상태에서(driver, { ${줄까 ? '준다' : '뺀다'}: [${온이름.map(따옴표).join(', ')}] }, async () => { … })`, ...앞];
       if (되돌리기 !== null) 줄.push(`- 탐색이 끝나면 되돌린다: ${되돌리기}`);
-      // 준 권한을 빼면 Android 가 앱 프로세스를 끈다 — app restart 와 같은 길로 다시 띄운다
+      // 준 권한을 빼면 Android 가 앱 프로세스를 끈다 — app restart 와 같은 길로 다시 띄운다.
+      // 프로세스가 꺼져도 화면 기록은 남는다. terminateApp 없이 띄우면 첫 화면 대신 빼기 전에 보던 화면이 뜬다(S21+ 실측)
       if (띄움 !== null && 되돌리기 !== null) {
-        await 부른다(c, 'POST', `/session/${sid}/execute/sync`, { script: 띄움.script, args: [띄움.arg] });
+        const 실행 = (script: string, arg: Record<string, unknown>): Promise<unknown> => 부른다(c, 'POST', `/session/${sid}/execute/sync`, { script, args: [arg] });
+        // 뒤에 있던 앱은 꺼진 채로 남는다. 프로세스가 없으면 드라이버는 화면 기록을 안 지우고 false 만 준다. 앞에 둔 뒤 다시 끈다
+        if ((await 실행('mobile: terminateApp', { appId: 꾸러미 })) === false) {
+          await 실행('mobile: activateApp', { appId: 꾸러미 });
+          await 실행('mobile: terminateApp', { appId: 꾸러미 });
+        }
+        await 실행(띄움.script, 띄움.arg);
         줄.push('- 권한을 빼서 꺼진 앱을 다시 띄웠다', await 찍는다(c, s, false));
         await 적는다(파일, s);
       }

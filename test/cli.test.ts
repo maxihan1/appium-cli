@@ -497,6 +497,7 @@ describe('draw · exec', () => {
   it('exec 는 폰 셸 · 부품이 있는 명령 · 목록 밖 명령 · 객체가 아닌 인자를 부르지 않고 던진다', async () => {
     await expect(run(['-s=probe', 'exec', 'mobile: shell', '{"command":"rm"}'], env)).rejects.toThrow('exec 는 mobile: shell 을 부르지 않는다 — 폰 셸은 열지 않는다');
     await expect(run(['-s=probe', 'exec', 'mobile: setConnectivity'], env)).rejects.toThrow('phone network · 케이스는 폰상태에서');
+    await expect(run(['-s=probe', 'exec', 'mobile: stopService', '{"component":"io.appium.settings/.LocationService"}'], env)).rejects.toThrow('가짜 위치는 phone location reset');
     await expect(run(['-s=probe', 'exec', 'mobile: fingerprint'], env)).rejects.toThrow('exec 는 읽기만 하는 명령만 부른다');
     await expect(run(['-s=probe', 'exec'], env)).rejects.toThrow('받은 것: (없음)');
     await expect(run(['-s=probe', 'exec', 'getSystemBars', '[1]'], env)).rejects.toThrow('exec 의 인자는 JSON 객체다');
@@ -1111,6 +1112,20 @@ describe('app · record', () => {
       { script: 'mobile: clearApp', args: [{ appId: 'com.shop' }] },
       { script: 'mobile: activateApp', args: [{ appId: 'com.shop' }] },
     ]);
+  });
+
+  it('패키지 이름으로 연 session 은 드라이버가 appActivity 에 꾸러미를 붙여 준다. component 에 꾸러미를 또 붙이지 않는다', async () => {
+    await run(['-s=probe', 'close'], env);
+    fetchMock.mockResolvedValueOnce(답({ sessionId: 's-4', capabilities: { appPackage: 'io.appium.android.apis', appActivity: 'io.appium.android.apis/.ApiDemos' } }));
+    await run(['-s=probe', 'open', '--app', 'io.appium.android.apis', '--cap', 'appium:optionalIntentArguments=--es io.appium.android.apis.Path Views'], env);
+    fetchMock.mockClear();
+
+    await run(['-s=probe', 'app', 'restart'], env);
+
+    expect(실행들().at(-1)).toEqual({
+      script: 'mobile: startActivity',
+      args: [{ component: 'io.appium.android.apis/.ApiDemos', extras: [['s', 'io.appium.android.apis.Path', 'Views']] }],
+    });
   });
 
   it('못 옮기는 intent 인자 · 모르는 하위 명령은 앱을 건드리기 전에 던진다', async () => {

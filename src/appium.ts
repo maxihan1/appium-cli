@@ -214,7 +214,9 @@ const extras꼴: Record<string, string> = { '-e': 's', '--es': 's', '--esn': 'sn
 export function 띄우기(꾸러미: string, 앱: 띄운앱 = {}): { script: 'mobile: startActivity' | 'mobile: activateApp'; arg: Record<string, unknown> } {
   if (앱.optionalIntentArguments === undefined || 앱.appActivity === undefined) return { script: 'mobile: activateApp', arg: { appId: 꾸러미 } };
   const 낱 = [...앱.optionalIntentArguments.matchAll(/'([^']*)'|"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]!);
-  return { script: 'mobile: startActivity', arg: { component: `${꾸러미}/${앱.appActivity}`, extras: extras로(낱) } };
+  // 패키지 이름으로 연 session 은 드라이버가 appActivity 를 `<꾸러미>/<activity>` 로 준다(S21+ 실측). 또 붙이면 없는 activity 라 안 뜬다
+  const component = 앱.appActivity.includes('/') ? 앱.appActivity : `${꾸러미}/${앱.appActivity}`;
+  return { script: 'mobile: startActivity', arg: { component, extras: extras로(낱) } };
 }
 
 /** am extras 깃발 낱말들 → startActivity extras. 띄우기 · app launch 가 같이 쓴다 */

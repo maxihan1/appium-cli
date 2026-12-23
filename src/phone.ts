@@ -77,7 +77,13 @@ export async function 네트워크(c: 연결, sid: string, 켤까: boolean): Pro
 
 export async function 위치(c: 연결, sid: string, 곳: { 위도: number; 경도: number } | 'reset'): Promise<바꿈> {
   if (곳 === 'reset') {
-    await 막히면('가짜 위치를 못 거뒀다', () => 실행(c, sid, 'mobile: resetGeolocation'));
+    // 가짜 위치를 내는 서비스를 멈춘다. mobile: resetGeolocation 은 드라이버가 함수를 묶기만 하고 안 불러 아무 일도 안 한다(appium-android-driver 14.2.0).
+    // 이미 멈춰 있으면 드라이버가 "was not running" 으로 던진다. 거둘 것이 없으니 넘어간다
+    await 막히면('가짜 위치를 못 거뒀다', () =>
+      실행(c, sid, 'mobile: stopService', { component: 'io.appium.settings/.LocationService' }).catch((e: unknown) => {
+        if (!까닭(e).includes('was not running')) throw e;
+      }),
+    );
     return { Ran: 구간끝, 앞: 'Was: 가짜 위치(있었다면)', 되돌리기: null };
   }
   await 막히면('위치를 못 바꿨다', () => 실행(c, sid, 'mobile: setGeolocation', { latitude: 곳.위도, longitude: 곳.경도 }));

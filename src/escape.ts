@@ -56,6 +56,7 @@ const 대신: Record<string, string> = {
   getConnectivity: 'phone',
   setGeolocation: 'phone location · 케이스는 폰상태에서',
   resetGeolocation: 'phone location reset',
+  stopService: '가짜 위치는 phone location reset',
   setUiMode: 'phone dark · 케이스는 폰상태에서',
   getUiMode: 'phone',
   getDeviceTime: 'phone time · 케이스는 폰시각',

@@ -215,3 +215,60 @@ describe('웹w3c · 웹 화면 읽기 글', () => {
     expect(() => new Function(웹읽기)).not.toThrow();
   });
 });
+
+// 웹 화면 읽기 글을 돌려 볼 만큼만 있는 가짜 DOM. 누를 수 있는 것은 a · role 이 있는 요소뿐이다
+class 가짜요소 {
+  readonly nodeType = 1;
+  parentElement: 가짜요소 | null = null;
+  constructor(readonly tagName: string, readonly 속성: Record<string, string>, readonly childNodes: (가짜요소 | { nodeType: 3; textContent: string })[]) {
+    for (const n of childNodes) if (n instanceof 가짜요소) n.parentElement = this;
+  }
+  get textContent(): string { return this.childNodes.map((n) => n.textContent).join(''); }
+  get innerText(): string { return this.textContent; }
+  getAttribute(k: string): string | null { return this.속성[k] ?? null; }
+  setAttribute(k: string, v: string): void { this.속성[k] = v; }
+  getBoundingClientRect(): object { return { width: 100, height: 20 }; }
+  matches(): boolean { return this.tagName === 'A' || 'role' in this.속성; }
+  closest(): 가짜요소 | null { return this.matches() ? this : (this.parentElement?.closest() ?? null); }
+  querySelectorAll(): 가짜요소[] { return this.childNodes.flatMap((n) => (n instanceof 가짜요소 ? [n, ...n.querySelectorAll()] : [])); }
+}
+const 요소만든다 = (tag: string, 속성: Record<string, string>, ...안: (가짜요소 | string)[]): 가짜요소 =>
+  new 가짜요소(tag, 속성, 안.map((x) => (typeof x === 'string' ? { nodeType: 3, textContent: x } : x)));
+const 읽은줄 = (body: 가짜요소): string[] => {
+  // 포커스가 없으면 activeElement 는 body 다
+  vi.stubGlobal('document', { title: '', body, activeElement: body, querySelectorAll: () => [] });
+  vi.stubGlobal('location', { origin: 'file://', pathname: '/a.html' });
+  vi.stubGlobal('getComputedStyle', () => ({ visibility: 'visible', display: 'block' }));
+  return (new Function(웹읽기)() as { 줄: string[] }).줄;
+};
+
+describe('웹 화면 읽기 — body 가 바로 가진 글', () => {
+  const 자식들 = (): 가짜요소[] => [요소만든다('P', {}, 요소만든다('A', {}, 'i am a link')), 요소만든다('DIV', {}, '본문')];
+
+  it('자식 요소가 없는 페이지도 body 의 글을 한 줄로 낸다', () => {
+    expect(읽은줄(요소만든다('BODY', {}, '\n I am some other page content\n'))).toEqual(['text "I am some other page content" [ref=w1]']);
+  });
+
+  it('body 줄은 맨 앞이고 자식 줄은 번호만 하나씩 밀린다', () => {
+    expect(읽은줄(요소만든다('BODY', {}, 'I am some page content', ...자식들()))).toEqual(['text "I am some page content" [ref=w1]', 'link "i am a link" [ref=w2]', 'text "본문" [ref=w3]']);
+  });
+
+  it('body 에 제 글이 없으면 body 줄이 없다. role 이 있는 body 도 자식 글을 덮지 않아 줄이 같다', () => {
+    for (const 속성 of [{}, { role: 'main' }] as Record<string, string>[]) {
+      expect(읽은줄(요소만든다('BODY', 속성, '\n', ...자식들(), 요소만든다('A', {}, 요소만든다('B', {}, '굵은 링크')), '\n'))).toEqual([
+        'link "i am a link" [ref=w1]',
+        'text "본문" [ref=w2]',
+        'link "굵은 링크" [ref=w3]',
+      ]);
+    }
+  });
+
+  it('body 줄의 주소로 페이지 글 전체를 쓰지 않는다. 글이 둘로 나뉘어 이름으로 못 찾으면 body 다', () => {
+    const body = 요소만든다('BODY', {}, '앞 글', 요소만든다('SCRIPT', {}, 'var a = 1;'), ' 뒷글');
+    // Chromium 에서 본 답과 같다. 이름 식은 첫 text node 만 비교해 안 맞고, `<태그>=<글>` 식은 body 하나만 맞는다
+    const evaluate = (식: string): object => ({ snapshotLength: 식.startsWith('.//body[') ? 1 : 0, snapshotItem: () => body });
+    vi.stubGlobal('document', { body, evaluate, querySelector: () => body, querySelectorAll: () => [body] });
+    vi.stubGlobal('XPathResult', {});
+    expect(new Function(웹주소글)('w1')).toEqual({ loc: 'body' });
+  });
+});
