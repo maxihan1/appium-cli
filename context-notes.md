@@ -262,3 +262,5 @@
 - S21+(SM-G996N · Android 15 · appium-android-driver 14.2.0)에서 2026-12-23 16:09~16:12 에 봤다. 고친 뒤 폰에서는 아직 안 돌려 봤다.
 - `permission revoke` 는 권한을 뺀 뒤 `mobile: terminateApp` 을 보내고 다시 띄운다. `app restart` · kit `권한상태에서` 와 같은 순서다. 프로세스가 꺼져도 화면 기록은 남아서 activateApp 만 보내면 빼기 전에 보던 화면이 떴다(다섯 번 모두).
 - 남는 한계. 드라이버의 `terminateApp` 은 앱 프로세스가 없으면 아무 일도 안 한다(소스로 봤다). 앱이 뒤에 있을 때 권한을 빼면 마지막 화면이 뜰 수 있다. `app restart` 와 kit 도 같다.
+- 패키지 이름으로 열면 드라이버가 `appActivity` 를 `<꾸러미>/<activity>` 로 준다. 같은 식으로 component 를 짓는 kit `인자로켜기` 가 S21+ 에서 `<꾸러미>/<꾸러미>/<activity>` 를 보내 "does not exist" 로 실패했다. `띄우기` 는 `/` 가 있으면 그대로 component 로 쓴다. activity 이름에는 `/` 가 못 들어가서 앞의 꾸러미는 비교하지 않는다. `app restart` · `app clear` · `permission revoke` · `crawl --login` 이 다 이 함수를 쓴다.
+- `app launch` 는 안 바꿨다. `/` 가 든 activity 를 Appium 을 부르기 전에 거절하고 있어 꾸러미가 두 번 붙지 않는다(2026-12-05 에 정한 것).

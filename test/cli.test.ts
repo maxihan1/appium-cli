@@ -1113,6 +1113,20 @@ describe('app · record', () => {
     ]);
   });
 
+  it('패키지 이름으로 연 session 은 드라이버가 appActivity 에 꾸러미를 붙여 준다. component 에 꾸러미를 또 붙이지 않는다', async () => {
+    await run(['-s=probe', 'close'], env);
+    fetchMock.mockResolvedValueOnce(답({ sessionId: 's-4', capabilities: { appPackage: 'io.appium.android.apis', appActivity: 'io.appium.android.apis/.ApiDemos' } }));
+    await run(['-s=probe', 'open', '--app', 'io.appium.android.apis', '--cap', 'appium:optionalIntentArguments=--es io.appium.android.apis.Path Views'], env);
+    fetchMock.mockClear();
+
+    await run(['-s=probe', 'app', 'restart'], env);
+
+    expect(실행들().at(-1)).toEqual({
+      script: 'mobile: startActivity',
+      args: [{ component: 'io.appium.android.apis/.ApiDemos', extras: [['s', 'io.appium.android.apis.Path', 'Views']] }],
+    });
+  });
+
   it('못 옮기는 intent 인자 · 모르는 하위 명령은 앱을 건드리기 전에 던진다', async () => {
     await 인텐트로연다('--activity-clear-top --es server http://host:3002');
 
