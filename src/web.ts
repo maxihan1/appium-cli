@@ -108,7 +108,8 @@ ${식글}`;
 
 /**
  * 웹뷰 안에서 도는 화면 읽기 — 보이는 요소 가운데 누를 수 있거나 제 글이 있는 것을 `[ref=wN]` 줄로 내고 요소에 표를 단다.
- * 주소는 여기서 고르지 않는다 — 줄마다 XPath 를 세면 큰 페이지에서 느려서 그 ref 를 쓸 때(웹주소) 고른다. 비밀번호 칸의 값은 싣지 않는다
+ * 주소는 여기서 고르지 않는다 — 줄마다 XPath 를 세면 큰 페이지에서 느려서 그 ref 를 쓸 때(웹주소) 고른다. 비밀번호 칸의 값은 싣지 않는다.
+ * body 는 바로 가진 글이 있을 때만 맨 앞 줄로 낸다. 누를 것으로 보면 이름이 페이지 글 전체가 된다. 포커스가 없으면 activeElement 가 body 라 포커스도 안 적는다
  */
 export const 웹읽기 = `${도우미글}
 const 최대 = 300;
@@ -126,9 +127,10 @@ const 단추값 = (e) => (e.tagName === 'INPUT' && ['submit', 'button', 'reset']
 const 이름 = (e) => 접기(e.getAttribute('aria-label')) || 라벨(e) || 단추값(e) || (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA' || e.tagName === 'SELECT' ? '' : 접기(e.innerText)) || 접기(e.getAttribute('alt')) || 접기(e.getAttribute('title')) || 접기(e.getAttribute('placeholder'));
 const 줄 = [];
 let 넘침 = 0;
-for (const e of document.body ? document.body.querySelectorAll('*') : []) {
+const 몸 = document.body;
+for (const e of 몸 ? [몸, ...몸.querySelectorAll('*')] : []) {
   if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'].includes(e.tagName)) continue;
-  const 누를 = e.matches(누름);
+  const 누를 = e !== 몸 && e.matches(누름);
   const 글 = 제글(e);
   if (!누를 && 글 === '' && e.tagName !== 'IMG') continue;
   if (!누를 && e.parentElement && e.parentElement.closest(누름)) continue;
@@ -143,7 +145,7 @@ for (const e of document.body ? document.body.querySelectorAll('*') : []) {
   if (e.type === 'password') 칸.push('비밀번호');
   if (e.checked) 칸.push('체크됨');
   if (e.disabled) 칸.push('꺼짐');
-  if (document.activeElement === e) 칸.push('포커스');
+  if (document.activeElement === e && e !== 몸) 칸.push('포커스');
   칸.push('[ref=' + ref + ']');
   줄.push(칸.join(' '));
 }
@@ -153,7 +155,8 @@ return { title: document.title, url: location.origin + location.pathname, 줄, �
 /**
  * 표를 단 요소 하나의 주소 — 그 요소 하나만 맞는 WebdriverIO 선택자를 test_platform 웹 케이스 순서(testid → 이름(role · label) → placeholder → 글 → CSS)로 고른다.
  * 맞은 것이 그 요소 자체여야 한다 — 안의 글 칸이 맞으면 케이스가 엉뚱한 요소를 다룬다.
- * XPath 는 짓지 않는다 — 까닭을 남기고 손으로 짓는 자리다. 표가 없으면 { 없음: true }
+ * XPath 는 짓지 않는다 — 까닭을 남기고 손으로 짓는 자리다. 표가 없으면 { 없음: true }.
+ * body 의 textContent 는 페이지 글 전체(script 코드까지)라 `<태그>=<글>` 대신 `body` 를 준다
  */
 export const 웹주소글 = `${도우미글}
 const e = document.querySelector('[' + 표 + '="' + arguments[0] + '"]');
@@ -169,6 +172,7 @@ for (const v of [...new Set([접기(e.getAttribute('aria-label')), 라벨(e), �
 }
 const ph = e.getAttribute('placeholder');
 if (ph) { const s = t + '[placeholder=' + 따(ph) + ']'; if (수(s) === 1) return { loc: s }; }
+if (e === document.body) return { loc: 'body' };
 const 글 = 접기(e.textContent);
 if (글 !== '' && 글.length <= 80 && !글.includes('"') && /^[a-z][a-z0-9-]*$/.test(t) && 그것만(태그글식(t, 글))) return { loc: t + '=' + 글 };
 if (e.id && 수('#' + CSS.escape(e.id)) === 1) return { loc: '#' + CSS.escape(e.id) };
